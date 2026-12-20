@@ -7,6 +7,7 @@ on:
 
 env:
   DATABASE_URL: postgres://meridian:meridian@localhost:5432/meridian?sslmode=disable
+  DBMATE_NO_DUMP_SCHEMA: 'true'
 
 jobs:
   lint:
@@ -70,6 +71,9 @@ jobs:
       - name: Apply migrations
         if: steps.migrations.outputs.present == 'true'
         run: dbmate up
+      - name: SQL tests (db/tests)
+        if: steps.migrations.outputs.present == 'true'
+        run: for f in db/tests/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f" || exit 1; done
       - run: moon run :test
 
   db-docs:
@@ -110,7 +114,9 @@ jobs:
         run: dbmate up
       - name: Install tbls
         if: steps.migrations.outputs.present == 'true'
-        run: curl -sL https://raw.githubusercontent.com/k1LoW/tbls/main/install.sh | sh -s -- -b /usr/local/bin
+        run: |
+          curl -fsSL https://github.com/k1LoW/tbls/releases/download/v1.97.0/tbls_v1.97.0_linux_amd64.tar.gz \
+            | sudo tar -xz -C /usr/local/bin tbls
       - name: Fail if docs/db has drifted from the live schema (DAT-* PRs must run `task db:docs`)
         if: steps.migrations.outputs.present == 'true'
         run: tbls diff
