@@ -16,6 +16,9 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| tenants_created_at_not_null | n | NOT NULL created_at |
+| tenants_id_not_null | n | NOT NULL id |
+| tenants_name_not_null | n | NOT NULL name |
 | tenants_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 
 ## Indexes
