@@ -68,10 +68,15 @@ tasks:
     cmds:
       - dbmate dump
 
+  db:test:
+    desc: Run the SQL tests in db/tests against the migrated database.
+    cmds:
+      - for f in db/tests/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f" || exit 1; done
+
   db:docs:
     desc: Regenerate schema documentation from the live database with tbls.
     cmds:
-      - tbls doc --rm ./docs/db
+      - tbls doc --rm-dist ./docs/db
 
   db:docs:check:
     desc: Fail if committed schema docs have drifted from the live schema.
@@ -93,6 +98,7 @@ tasks:
     cmds:
       - task: lint
       - task: test
+      - task: db:test
       - task: license:check
       - task: db:docs:check
 
