@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.0.0"
 edition = "2021"
-rust-version = "1.82.0"
+rust-version = "1.100.1"
 license = "BUSL-1.1"
 repository = "https://github.com/fDarkShadow/meridian-core"
 publish = false

@@ -5,7 +5,7 @@
 # Debian-based Rust toolchain, but nothing from it (shell, package manager, libc headers)
 # reaches the final image — only the compiled static binary does.
 
-FROM rust:1.82-bookworm AS builder
+FROM rust:1.100-trixie AS builder
 WORKDIR /build
 
 RUN rustup target add x86_64-unknown-linux-musl \
@@ -29,7 +29,7 @@ RUN touch crates/meridian-core/src/main.rs crates/meridian-core/src/lib.rs \
 # distroless "nonroot" images already run as an unprivileged, non-root UID/GID (65532) with
 # no shell and no package manager (INV-010-adjacent posture: minimize what a compromised
 # process can reach, applied to the container itself rather than the WASM sandbox).
-FROM gcr.io/distroless/static-debian12:nonroot AS runtime
+FROM gcr.io/distroless/static-debian13:nonroot AS runtime
 
 COPY --from=builder /build/target/x86_64-unknown-linux-musl/release/meridian-core /app/meridian-core
 
