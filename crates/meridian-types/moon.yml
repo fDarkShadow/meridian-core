@@ -7,29 +7,29 @@ $schema: 'https://moonrepo.dev/schemas/project.json'
 layer: 'library'
 language: 'rust'
 
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'tests/**/*'
+    - 'Cargo.toml'
+    - '/crates/*/src/**/*'
+    - '/Cargo.toml'
+    - '/Cargo.lock'
+
 tasks:
   build:
     command: 'cargo build -p meridian-types'
-    inputs:
-      - 'src/**/*'
-      - 'Cargo.toml'
-      - '/Cargo.toml'
-      - '/Cargo.lock'
+    inputs: ['@group(sources)']
 
   test:
     command: 'cargo test -p meridian-types'
     deps: ['build']
-    inputs:
-      - 'src/**/*'
-      - 'Cargo.toml'
+    inputs: ['@group(sources)']
 
   lint:
     command: 'cargo clippy -p meridian-types --all-targets -- -D warnings'
-    inputs:
-      - 'src/**/*'
-      - 'Cargo.toml'
+    inputs: ['@group(sources)']
 
   format:
     command: 'cargo fmt -p meridian-types -- --check'
-    inputs:
-      - 'src/**/*'
+    inputs: ['@group(sources)']

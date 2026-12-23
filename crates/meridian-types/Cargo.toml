@@ -15,3 +15,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+serde.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
