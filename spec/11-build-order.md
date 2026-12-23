@@ -7,7 +7,8 @@ touches execution state gets optimized before it is correct under crash/redelive
 
 Each phase below is a GitHub milestone (`Phase 0` … `Phase 4`). Every requirement ID listed
 becomes one issue labeled with its domain prefix (e.g. `spec:DAT`) and its phase label (e.g.
-`phase:0`), per the one-requirement-one-issue-one-PR workflow in `spec/CONVENTIONS.md`.
+`phase:0`), per the workflow in `spec/CONVENTIONS.md`. Each deliverable is one PR
+(ADR 0001).
 
 ---
 

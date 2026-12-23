@@ -1,8 +1,8 @@
 # Requirements conventions
 
 This file defines how every document under `spec/` states requirements. It exists so that
-each requirement can become exactly one GitHub issue, and each issue can become exactly one
-pull request, reviewed and merged by hand. Read this once before reading any `spec/NN-*.md`
+each requirement can become exactly one GitHub issue, closed by a pull request that is reviewed
+and merged by hand. Read this once before reading any `spec/NN-*.md`
 file.
 
 ## Requirement ID scheme
@@ -92,16 +92,14 @@ A PR closing a requirement's issue MUST state which verification method it satis
 1. **One requirement = one GitHub issue.** The issue title is `<ID>: <short title>` (e.g.
    `DAT-003: node_runs.status enum is frozen to the v1 set`). The issue body quotes the
    Statement, Rationale and Verification fields verbatim and links back to the spec file.
-2. **One issue = one PR.** A PR implements exactly one requirement unless requirements are
-   explicitly grouped (see below). The PR description names the requirement ID and its
-   verification method, and states how it was satisfied.
+2. **One deliverable = one PR.** A PR implements one deliverable of `spec/11-build-order.md`, or
+   a coherent part of one (ADR 0001). Its description lists every requirement ID it satisfies
+   with the verification method used and how it was satisfied, and closes the matching issues.
 3. **Review and merge are manual.** No auto-merge, no bot approval substitutes for a human
    reviewer. This is also a licensing/provenance control — see `LIC-007`.
-4. **Grouping requirements into one issue/PR is allowed only when they are inseparable at the
-   implementation level** (e.g. a schema migration that must create several reserved columns
-   in the same DDL statement). When grouped, the issue title lists every ID it covers and the
-   PR must satisfy all of them before merge — splitting is always preferred when it is
-   possible without breaking atomicity of the change.
+4. **A requirement that is only partly satisfied stays open.** The PR says what is missing and
+   references the issue without closing it. Requirements of unrelated deliverables never share
+   a PR.
 5. **Traceability:** `spec/11-build-order.md` maps every requirement ID to a phase and a
    GitHub milestone. Issues are labeled with their domain prefix (e.g. `spec:DAT`) and their
    phase (e.g. `phase:0`).

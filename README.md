@@ -5,7 +5,7 @@ graph, interpreted — never code.
 
 Read `CLAUDE.md` first, then the relevant `spec/*.md` domain file before writing code. Every
 requirement in `spec/` is EARS/RFC 2119-formatted with a stable ID and maps 1:1 to a GitHub
-issue and then one PR — see `spec/CONVENTIONS.md`.
+issue; one PR covers one roadmap deliverable — see `spec/CONVENTIONS.md`.
 
 ## Toolchain
 
@@ -44,6 +44,6 @@ spec/               Requirements (EARS/RFC 2119), one stable ID per normative st
 
 ## Contributing
 
-Every PR implements exactly one `spec/` requirement ID (or an inseparable group — see
-`spec/CONVENTIONS.md`), states which verification method it satisfies, and is reviewed and
+Every PR implements one roadmap deliverable, lists the `spec/` requirement IDs it satisfies with
+their verification method (see `spec/CONVENTIONS.md`), and is reviewed and
 merged by hand. No auto-merge; see `spec/10-licensing.md` (`LIC-007`) for why.
