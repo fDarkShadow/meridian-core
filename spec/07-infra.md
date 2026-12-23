@@ -6,7 +6,7 @@ See `spec/CONVENTIONS.md` for the requirement format and the `INFRA-NNN` ID sche
 
 Starting provider: OVHcloud (French, outside the US CLOUD Act, free egress, the most EU
 regions). Nothing proprietary is used, so the architecture stays portable and reproducible via
-GitOps.
+GitOps, driven by Argo CD (ADR 0004).
 
 ---
 
@@ -140,7 +140,7 @@ GitOps.
 #### INFRA-012 — Transactional email via a third-party SMTP API, not an on-cluster mail server
 
 - **Statement:** Transactional email (HITL presigned links, alerts) MUST be sent via a
-  third-party SMTP API service (e.g. Postmark, Resend, TEM). The engine MUST NOT run a mail
+  third-party API service: Scaleway TEM (ADR 0005). The engine MUST NOT run a mail
   server on-cluster.
 - **Rationale:** Port 25 is commonly blocked by cloud providers, and running a mail server adds
   deliverability and abuse-management burden better handled by a specialized provider.

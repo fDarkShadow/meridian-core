@@ -11,7 +11,7 @@ domain, read the matching `spec/` file.** Do not reopen a decision that is alrea
 a constraint gets in your way, say so — do not silently work around it.
 
 Every requirement in `spec/` is written in EARS syntax with RFC 2119 keywords, carries a
-stable ID, and maps 1:1 to a GitHub issue and then to one PR. See `spec/CONVENTIONS.md` before
+stable ID, and maps 1:1 to a GitHub issue. One PR covers one roadmap deliverable (ADR 0001). See `spec/CONVENTIONS.md` before
 touching any spec file or opening an issue against one.
 
 ---
@@ -57,12 +57,15 @@ Full EARS/RFC 2119 statements for each of these: `spec/00-invariants.md` (`INV-0
 | Node execution | **In-process WASM** (Wasmtime / Extism) | Component Model / WIT for the interface |
 | Core↔node protocol | **gRPC / WIT** | no "human-readable" REST API required |
 | Definition format | **JSON with ASL semantics** (Amazon States Language) | YAML accepted for authoring → compiled to IR |
-| Expressions | **JSONata** (or CEL) — sandboxed, non-Turing-complete | field access, no custom template engine |
+| Expressions | **CEL** — sandboxed, non-Turing-complete | field access, no custom template engine (ADR 0003) |
+| GitOps | **Argo CD** | app-of-apps + tenant `ApplicationSet` (ADR 0004) |
+| Platform secrets, master key | **SOPS + age** | tenant secrets go through `SecretProvider` (ADR 0006) |
+| Transactional email | **Scaleway TEM** | ADR 0005 |
 | Provider (start) | **OVHcloud** | portable; see `spec/07-infra.md` |
 | Network | **Cilium** (CNI + mesh, eBPF) + WireGuard everywhere | Gateway API; no Istio unless advanced L7 is needed |
 | IdP | **Keycloak** on our side; core is **IdP-agnostic** (OIDC/OAuth 2.1) | role→permission mapper lives in the core |
 | Detection | Tetragon (runtime) + CrowdSec (north-south) + Wazuh (SIEM) + Vector | |
-| License | **BSL** from day zero → Apache 2.0 (4-year rolling change date) | CLA mandatory; see `spec/10-licensing.md` |
+| License | **BSL** from day zero → Apache 2.0 (1-year rolling change date) | CLA mandatory; see `spec/10-licensing.md` |
 
 **Language convention:** everything is in English — prose, comments, identifiers, table/column
 names, states, and scopes alike (`node_runs`, `leased_until`, `execution:kill`, …).
@@ -87,7 +90,7 @@ once at the boundary by the mapper (`spec/09-mcp-auth.md`).
 
 - **Read the matching `spec/` domain file before coding.** Several may apply.
 - **Read `spec/CONVENTIONS.md` before touching a requirement.** Every requirement is one
-  GitHub issue; every issue is closed by one PR; **review and merge are manual** — no
+  GitHub issue, closed by the PR of its deliverable; **review and merge are manual** — no
   auto-merge, no bot approval substitutes for a human reviewer (see `LIC-007`).
 - **Respect the v1 reserved columns** (`spec/02-data-model.md`): they live in the key, the
   type, or an enum. Adding them later means a painful migration or reinterpreting history.
@@ -108,8 +111,8 @@ once at the boundary by the mapper (`spec/09-mcp-auth.md`).
 1. Every normative statement in `spec/00`–`spec/10` has a stable ID (`INV-001`, `DAT-003`, …).
 2. Each ID becomes exactly one GitHub issue, titled `<ID>: <short title>`, labeled with its
    domain (`spec:DAT`) and its phase (`phase:1`) per `spec/11-build-order.md`.
-3. Each issue is closed by exactly one PR (grouping is allowed only when requirements are
-   inseparable at the implementation level — see `spec/CONVENTIONS.md`).
+3. One PR covers one deliverable of `spec/11-build-order.md` and closes the issues of every
+   requirement it fully satisfies (ADR 0001).
 4. The PR states which requirement ID(s) it satisfies and which verification method (Test /
    Inspection / Analysis / Demonstration) it used.
 5. A human reviews and merges by hand. No auto-merge.
@@ -117,6 +120,8 @@ once at the boundary by the mapper (`spec/09-mcp-auth.md`).
 ---
 
 ## Spec index
+
+Decisions and their reasons are recorded in `docs/adr/`.
 
 | File | Domain |
 |---|---|

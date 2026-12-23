@@ -29,7 +29,8 @@ See `spec/CONVENTIONS.md` for the requirement format and the `SEC-NNN` ID scheme
 #### SEC-003 — Default backend uses envelope encryption
 
 - **Statement:** The default `SecretProvider` backend (Postgres) MUST use envelope encryption:
-  a key-encryption-key (KEK) held in a KMS/HSM; a per-tenant data-encryption-key (DEK)
+  a key-encryption-key (KEK) stored encrypted with SOPS + age, decrypted at deployment
+  and read by the host from a mounted file (ADR 0006); a per-tenant data-encryption-key (DEK)
   encrypted by the KEK; AEAD (AES-GCM or XChaCha20-Poly1305) with tenant ID and key version
   carried as AAD. A single AES column with a key stored in an environment variable MUST NOT be
   used.
@@ -49,15 +50,15 @@ See `spec/CONVENTIONS.md` for the requirement format and the `SEC-NNN` ID scheme
   interface from `SEC-002` with no engine-side special-casing).
 - **Depends on:** SEC-002
 
-#### SEC-005 — ESO/CSI is for platform secrets only, never tenant secrets
+#### SEC-005 — SOPS + age is for platform secrets only, never tenant secrets
 
-- **Statement:** External Secrets Operator (ESO) / CSI-driven Kubernetes secrets MUST be used
-  only for platform secrets (database credentials, KMS keys), never for tenant credentials.
-  Platform secrets (ESO/CSI) and tenant secrets (`SecretProvider`) MUST NOT be handled by the
+- **Statement:** SOPS-encrypted manifests with age recipients (ADR 0006) MUST be used only for
+  platform secrets (database credentials, the KEK), never for tenant credentials. Platform
+  secrets (SOPS + age) and tenant secrets (`SecretProvider`) MUST NOT be handled by the
   same mechanism.
 - **Rationale:** Confusing the platform's own secret plane with the tenant-facing
   `SecretProvider` would blur a security boundary that must stay distinct.
-- **Verification:** Inspection (platform secrets are provisioned via ESO/CSI manifests; tenant
+- **Verification:** Inspection (platform secrets are provisioned via SOPS-encrypted manifests; tenant
   secret resolution never reads from a Kubernetes `Secret` object).
 
 #### SEC-006 — `Secret<T>` renders `[REDACTED]`

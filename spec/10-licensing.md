@@ -19,25 +19,26 @@ See `spec/CONVENTIONS.md` for the requirement format and the `LIC-NNN` ID scheme
 - **Verification:** Inspection (LICENSE file is BSL from the first tagged release; no
   feature-flagged "enterprise" build exists).
 
-#### LIC-002 — Additional Use Grant permits free internal/dev/embedding use
+#### LIC-002 — Additional Use Grant permits every use except competing resale
 
-- **Statement:** The BSL Additional Use Grant MUST permit free internal use, development use,
-  and embedding. It MUST require a commercial license only for usage that offers the product
-  as a service to third parties.
+- **Statement:** The BSL Additional Use Grant MUST permit every use, including internal,
+  commercial and production use, development and embedding. It MUST require a commercial license
+  only for selling the product to third parties as a hosted or embedded service that competes
+  with the Licensor's offering (ADR 0002).
 - **Rationale:** This is the precise scalpel that keeps the project maximally open for
   everything except reselling it as a competing hosted service.
 - **Verification:** Inspection (Additional Use Grant text matches this scope exactly).
 - **Depends on:** LIC-001
 
-#### LIC-003 — Change Date is 4 years after each release, rolling per version
+#### LIC-003 — Change Date is 1 year after each release, rolling per version
 
-- **Statement:** The BSL Change Date for each release MUST be set to 4 years after that
+- **Statement:** The BSL Change Date for each release MUST be set to 1 year after that
   release's date, rolling independently per version (recent releases stay under BSL while
   older ones become freely licensed on schedule).
 - **Rationale:** A rolling per-version Change Date is what makes "open source at a fixed date"
   true for every release, not just the first one.
-- **Verification:** Inspection (each release's LICENSE metadata states a Change Date exactly 4
-  years after that release).
+- **Verification:** Inspection (each release's LICENSE metadata states a Change Date exactly 1
+  year after that release (ADR 0002)).
 - **Depends on:** LIC-001
 
 #### LIC-004 — Change License is Apache 2.0

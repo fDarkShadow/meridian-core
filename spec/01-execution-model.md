@@ -78,12 +78,12 @@ want are a GUI projection, never a core semantic.
 #### EXE-007 — Sandboxed, non-Turing-complete expression language
 
 - **Statement:** The expression language MUST be a sandboxed, non-Turing-complete language with
-  native field access (JSONata or CEL). The engine MUST NOT implement a custom templating
+  native field access: CEL (ADR 0003). The engine MUST NOT implement a custom templating
   engine.
 - **Rationale:** A custom template language accidentally grows into an unaudited programming
-  language coupled to the internal data model; JSONata/CEL are proven, bounded alternatives
-  (AWS Step Functions adopted JSONata in late 2024).
-- **Verification:** Inspection (expression evaluator is backed by the chosen sandboxed engine;
+  language coupled to the internal data model; CEL is a proven, bounded alternative. JSONata was
+  ruled out because it is Turing-complete.
+- **Verification:** Inspection (expression evaluator is backed by a CEL implementation;
   no custom parser/interpreter for expressions exists in the codebase).
 
 #### EXE-008 — Authoring format compiles to a normalized, content-addressed IR

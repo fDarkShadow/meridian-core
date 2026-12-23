@@ -6,9 +6,8 @@ into `docs/db/`.
 
 Every table and column here must satisfy `spec/02-data-model.md` — in particular, the reserved
 columns marked 🔒 are non-negotiable from the first migration that creates their table
-(`DAT-001`…`DAT-013`). One requirement issue = one migration = one PR; do not fold multiple
-`DAT-*` requirements into a single migration unless they are inseparable at the schema level
-(see `spec/CONVENTIONS.md`).
+(`DAT-001`…`DAT-013`). Keep one migration per table or per inseparable
+group of tables.
 
 ## Commands (via Taskfile)
 
