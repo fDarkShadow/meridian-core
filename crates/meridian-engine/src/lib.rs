@@ -13,7 +13,9 @@ mod error;
 mod fan_out;
 mod outbox;
 mod payload;
+mod query;
 mod reconciler;
+mod settings;
 mod signal;
 mod transition;
 
@@ -27,5 +29,10 @@ pub use engine::{
 pub use error::{EngineError, Result};
 pub use outbox::{CancelSignal, Dispatch, Event, Message, StopMode};
 pub use payload::{PayloadRef, PayloadStore};
+pub use query::{
+    AuditRow, ExecutionFilter, ExecutionRow, NodeRunRow, NodeTypeRow, Payload, SignalRow,
+    VersionRow, WorkflowRow,
+};
 pub use reconciler::{Reconciler, SweepReport};
+pub use settings::TenantSettings;
 pub use signal::{SignalKeys, Signaled};

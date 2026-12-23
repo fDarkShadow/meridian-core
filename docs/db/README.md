@@ -5,7 +5,7 @@
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [public.schema_migrations](public.schema_migrations.md) | 1 |  | BASE TABLE |
-| [public.tenants](public.tenants.md) | 3 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
+| [public.tenants](public.tenants.md) | 5 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
 | [public.workflow_irs](public.workflow_irs.md) | 4 | DAT-013: compiled IR in canonical JSON, addressed by its hash. | BASE TABLE |
 | [public.workflows](public.workflows.md) | 5 |  | BASE TABLE |
 | [public.workflow_versions](public.workflow_versions.md) | 5 | DAT-013: (workflow, version) -> hash. A rollback repoints workflows.current_version. | BASE TABLE |
@@ -20,6 +20,7 @@
 | [public.outbox](public.outbox.md) | 7 | DAT-009: written with the state change, published to NATS afterwards by the relay. | BASE TABLE |
 | [public.tenant_keys](public.tenant_keys.md) | 5 | SEC-003: data-encryption keys, each encrypted by the key-encryption key named in kek_id. | BASE TABLE |
 | [public.secrets](public.secrets.md) | 6 |  | BASE TABLE |
+| [public.role_permissions](public.role_permissions.md) | 3 | MCP-010 to MCP-012: what a role of the identity provider means in this tenant. A role without a row gives nothing. | BASE TABLE |
 
 ## Stored procedures and functions
 

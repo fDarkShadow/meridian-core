@@ -8,14 +8,18 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | uuid | gen_random_uuid() | false | [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.workflow_versions](public.workflow_versions.md) [public.wasm_modules](public.wasm_modules.md) [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.connections](public.connections.md) [public.audit_heads](public.audit_heads.md) [public.audit_log](public.audit_log.md) [public.outbox](public.outbox.md) [public.tenant_keys](public.tenant_keys.md) [public.secrets](public.secrets.md) |  |  |
+| id | uuid | gen_random_uuid() | false | [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.workflow_versions](public.workflow_versions.md) [public.wasm_modules](public.wasm_modules.md) [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.connections](public.connections.md) [public.audit_heads](public.audit_heads.md) [public.audit_log](public.audit_log.md) [public.outbox](public.outbox.md) [public.tenant_keys](public.tenant_keys.md) [public.secrets](public.secrets.md) [public.role_permissions](public.role_permissions.md) |  |  |
 | name | text |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
+| capture_payloads | boolean | false | false |  |  | SEC-010: exports the inputs and outputs of the nodes. Off unless the tenant asks for it. |
+| agent_payloads | boolean | false | false |  |  | MCP-014: lets an agent, and so its model, read data that can be personal. Off by default. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| tenants_agent_payloads_not_null | n | NOT NULL agent_payloads |
+| tenants_capture_payloads_not_null | n | NOT NULL capture_payloads |
 | tenants_created_at_not_null | n | NOT NULL created_at |
 | tenants_id_not_null | n | NOT NULL id |
 | tenants_name_not_null | n | NOT NULL name |

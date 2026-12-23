@@ -16,6 +16,8 @@ repository = "https://github.com/fDarkShadow/meridian-core"
 publish = false
 
 [workspace.dependencies]
+meridian-api = { path = "crates/meridian-api", version = "0.0.0" }
+meridian-auth = { path = "crates/meridian-auth", version = "0.0.0" }
 meridian-bus = { path = "crates/meridian-bus", version = "0.0.0" }
 meridian-egress = { path = "crates/meridian-egress", version = "0.0.0" }
 meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
@@ -26,6 +28,7 @@ meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
 meridian-types = { path = "crates/meridian-types", version = "0.0.0" }
 meridian-worker = { path = "crates/meridian-worker", version = "0.0.0" }
 
+aws-lc-rs = "1"
 async-nats = { version = "0.53", default-features = false, features = [
     "aws-lc-rs",
     "jetstream",
@@ -42,6 +45,7 @@ futures = "0.3"
 hex = "0.4"
 hmac = "0.13"
 jsonschema = { version = "0.67", default-features = false }
+jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["form", "http2", "rustls", "stream"] }
@@ -50,6 +54,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = [
+    "derive",
     "json",
     "postgres",
     "runtime-tokio",
@@ -60,6 +65,7 @@ sqlx = { version = "0.9", default-features = false, features = [
 thiserror = "2"
 time = { version = "0.3", features = ["formatting", "parsing", "serde-well-known"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { version = "0.7", features = ["catch-panic", "limit", "timeout", "trace"] }
 tracing = "0.1"
 wasmtime = { version = "52", default-features = false, features = [
     "async",

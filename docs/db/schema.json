@@ -65,6 +65,20 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "capture_payloads",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "SEC-010: exports the inputs and outputs of the nodes. Off unless the tenant asks for it."
+        },
+        {
+          "name": "agent_payloads",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "MCP-014: lets an agent, and so its model, read data that can be personal. Off by default."
         }
       ],
       "indexes": [
@@ -78,6 +92,26 @@
         }
       ],
       "constraints": [
+        {
+          "name": "tenants_agent_payloads_not_null",
+          "type": "n",
+          "def": "NOT NULL agent_payloads",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "agent_payloads"
+          ]
+        },
+        {
+          "name": "tenants_capture_payloads_not_null",
+          "type": "n",
+          "def": "NOT NULL capture_payloads",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "capture_payloads"
+          ]
+        },
         {
           "name": "tenants_created_at_not_null",
           "type": "n",
@@ -2889,6 +2923,97 @@
           "def": "CREATE TRIGGER secrets_touch BEFORE UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
         }
       ]
+    },
+    {
+      "name": "public.role_permissions",
+      "type": "BASE TABLE",
+      "comment": "MCP-010 to MCP-012: what a role of the identity provider means in this tenant. A role without a row gives nothing.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "permission",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "role_permissions_pkey",
+          "def": "CREATE UNIQUE INDEX role_permissions_pkey ON public.role_permissions USING btree (tenant_id, role, permission)",
+          "table": "public.role_permissions",
+          "columns": [
+            "tenant_id",
+            "role",
+            "permission"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "role_permissions_permission_not_null",
+          "type": "n",
+          "def": "NOT NULL permission",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "permission"
+          ]
+        },
+        {
+          "name": "role_permissions_role_not_null",
+          "type": "n",
+          "def": "NOT NULL role",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "role_permissions_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "role_permissions_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.role_permissions",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "role_permissions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, role, permission)",
+          "table": "public.role_permissions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "role",
+            "permission"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -3225,6 +3350,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (tenant_id, key_version) REFERENCES tenant_keys(tenant_id, version)"
+    },
+    {
+      "table": "public.role_permissions",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
     }
   ],
   "functions": [
