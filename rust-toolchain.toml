@@ -5,5 +5,5 @@
 [toolchain]
 channel = "1.100.1"
 components = ["rustfmt", "clippy"]
-targets = ["x86_64-unknown-linux-musl"]
+targets = ["x86_64-unknown-linux-musl", "wasm32-unknown-unknown", "wasm32-wasip2"]
 profile = "minimal"

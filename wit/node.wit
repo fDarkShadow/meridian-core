@@ -1,0 +1,81 @@
+// SPDX-FileCopyrightText: 2026 Florian Schaal
+// SPDX-License-Identifier: BUSL-1.1
+// Change Date: one year after this version is published. Change License: Apache-2.0.
+
+package meridian:node@0.1.0;
+
+/// PROTO-003: the node describes a call, the host makes it. The host attaches the credential of
+/// the connection named by the workflow; the node never sees it (PROTO-010).
+interface http {
+  /// Stands for the credential of the state. It has no operation: it only says "use it".
+  resource credential {}
+
+  record request {
+    method: string,
+    url: string,
+    headers: list<tuple<string, string>>,
+    body: option<list<u8>>,
+    credential: option<borrow<credential>>,
+  }
+
+  record response {
+    status: u16,
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+
+  variant error {
+    /// The destination is not allowed. Nothing was sent.
+    refused(string),
+    /// The request could not be sent, or its answer did not arrive. It may have been processed.
+    transport(string),
+    too-large,
+  }
+
+  /// The credential of the state, when it has one.
+  connection: func() -> option<credential>;
+
+  send: func(request: request) -> result<response, error>;
+}
+
+/// Best effort. Lines past the limit are dropped.
+interface log {
+  enum level { debug, info, warn, error }
+
+  write: func(level: level, message: string);
+}
+
+interface control {
+  /// LIFE-014: true once a cancellation is asked. A node that loops checks it at each safe point
+  /// and returns `failure.cancelled`.
+  cancelled: func() -> bool;
+
+  /// INV-005: the same value for every delivery of this run. Give it to providers that accept an
+  /// idempotency key.
+  idempotency-key: func() -> string;
+}
+
+interface types {
+  record error {
+    /// Matched by `Retry` and `Catch`.
+    name: string,
+    cause: string,
+  }
+
+  variant failure {
+    /// The node stopped at a safe point, with nothing in flight.
+    cancelled,
+    error(error),
+  }
+}
+
+world node {
+  use types.{failure};
+
+  import log;
+  import control;
+  import http;
+
+  /// `input` and the result are JSON. The result must match the output schema of the manifest.
+  export run: func(input: string) -> result<string, failure>;
+}
