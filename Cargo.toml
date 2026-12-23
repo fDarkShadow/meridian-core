@@ -15,11 +15,19 @@ repository = "https://github.com/fDarkShadow/meridian-core"
 publish = false
 
 [workspace.dependencies]
+meridian-bus = { path = "crates/meridian-bus", version = "0.0.0" }
 meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
 meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
 meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
 meridian-types = { path = "crates/meridian-types", version = "0.0.0" }
 
+async-nats = { version = "0.53", default-features = false, features = [
+    "aws-lc-rs",
+    "jetstream",
+    "nuid",
+    "server_2_10",
+    "server_2_11",
+] }
 base64 = "0.23"
 cel = { version = "0.16", default-features = false, features = ["json", "regex"] }
 futures = "0.3"
