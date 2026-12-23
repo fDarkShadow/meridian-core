@@ -7,11 +7,13 @@ use std::time::Duration;
 
 use futures::StreamExt;
 use meridian_bus::{Bus, Delivery};
+use meridian_egress::Egress;
 use meridian_engine::{
     Assignment, Claim, Engine, EngineError, Failure, Heartbeat, Outcome, Recorded, Result, StopMode,
 };
 use meridian_ir::ERROR_TASK_FAILED;
 use meridian_runtime::{Ended, Invocation, Limits, Runtime};
+use meridian_secrets::{contains_secret, mask_secrets};
 use tokio::sync::{watch, Semaphore};
 use tokio::task::JoinSet;
 use tracing::{debug, info, warn};
@@ -51,6 +53,7 @@ pub struct Worker(Arc<Inner>);
 struct Inner {
     engine: Engine,
     bus: Bus,
+    egress: Egress,
     runtime: Runtime,
     modules: Modules,
     running: Running,
@@ -58,10 +61,16 @@ struct Inner {
 }
 
 impl Worker {
-    pub fn new(engine: Engine, bus: Bus, runtime: Runtime, config: WorkerConfig) -> Self {
+    pub fn new(
+        engine: Engine,
+        bus: Bus,
+        egress: Egress,
+        runtime: Runtime,
+        config: WorkerConfig,
+    ) -> Self {
         let modules = Modules::new(engine.clone(), runtime.clone());
         let running = Running::default();
-        Self(Arc::new(Inner { engine, bus, runtime, modules, running, config }))
+        Self(Arc::new(Inner { engine, bus, egress, runtime, modules, running, config }))
     }
 
     /// Takes work until `stop` is true, then lets the running nodes end. What does not end in
@@ -180,13 +189,21 @@ impl Inner {
             idempotency_key: assignment.idempotency_key.clone(),
             interrupt,
         };
-        let host = Box::new(NodeHost::new(assignment));
+        let host = Box::new(NodeHost::new(assignment, &self.egress));
         match self.runtime.run(&loaded.module, invocation, host).await {
             Ended::Success(output) => match loaded.output.validate(&output) {
-                Ok(()) => Outcome::Success(output),
+                Ok(()) => {
+                    // `SEC-012`: the data of the workflow is not altered, but someone has to know.
+                    if contains_secret(&output.to_string()) {
+                        warn!(run = %assignment.key, "the output looks like it holds a secret");
+                    }
+                    Outcome::Success(output)
+                }
                 Err(e) => failure(format!("output: {e}")),
             },
-            Ended::Failure { error, cause } => Outcome::Failure(Failure::new(error, cause)),
+            Ended::Failure { error, cause } => {
+                Outcome::Failure(Failure::new(mask_secrets(&error), mask_secrets(&cause)))
+            }
             Ended::Cancelled => Outcome::Cancelled,
             Ended::Interrupted => Outcome::Interrupted,
         }

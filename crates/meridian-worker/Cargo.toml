@@ -17,9 +17,11 @@ workspace = true
 [dependencies]
 futures.workspace = true
 meridian-bus.workspace = true
+meridian-egress.workspace = true
 meridian-engine.workspace = true
 meridian-ir.workspace = true
 meridian-runtime.workspace = true
+meridian-secrets.workspace = true
 meridian-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,6 +29,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 meridian-testkit.workspace = true
 object_store.workspace = true
 sqlx.workspace = true

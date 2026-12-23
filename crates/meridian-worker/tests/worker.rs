@@ -7,11 +7,13 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use meridian_bus::{Bus, BusConfig, Relay};
+use meridian_egress::{Egress, EgressConfig};
 use meridian_engine::{
     Db, Engine, EngineConfig, PayloadRef, PayloadStore, Reconciler, SignalKeys, StartRequest,
     StopScope,
 };
 use meridian_runtime::Runtime;
+use meridian_secrets::{Auth, Connections, EgressScope, Keyring, NewConnection, PostgresSecrets};
 use meridian_testkit::TestDb;
 use meridian_types::{Actor, ExecutionId, Secret, TenantId};
 use meridian_worker::{Worker, WorkerConfig};
@@ -24,6 +26,9 @@ use tokio::task::JoinHandle;
 static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| Runtime::new().unwrap());
 static NODE: LazyLock<Vec<u8>> = LazyLock::new(|| meridian_testkit::node("testing"));
 
+const KEYRING: &str =
+    r#"{"keys": [{"id": "a", "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}]}"#;
+
 /// Everything that runs in production, in one process.
 struct World {
     engine: Engine,
@@ -31,6 +36,8 @@ struct World {
     admin: PgPool,
     tenant: TenantId,
     actor: Actor,
+    egress: Egress,
+    connections: Connections,
 }
 
 impl World {
@@ -44,6 +51,11 @@ impl World {
         let url = std::env::var("NATS_URL").expect("NATS_URL must point to a NATS server");
         let prefix = format!("test-{}", uuid::Uuid::new_v4().simple());
         let bus = Bus::connect(&BusConfig::new(url, prefix)).await.unwrap();
+
+        let secrets = PostgresSecrets::new(db.clone(), Keyring::parse(KEYRING).unwrap());
+        let connections = Connections::new(db.clone(), secrets.clone());
+        let config = EgressConfig { allow_insecure: true, ..EgressConfig::default() };
+        let egress = Egress::new(connections.clone(), Arc::new(secrets), config).unwrap();
 
         let relay = Relay::new(db, bus.clone());
         let (sender, stop) = watch::channel(false);
@@ -59,8 +71,8 @@ impl World {
             }
         });
 
-        let world =
-            Self { engine, bus, admin: test.admin, tenant, actor: Actor::User("flo".into()) };
+        let actor = Actor::User("flo".into());
+        let world = Self { engine, bus, admin: test.admin, tenant, actor, egress, connections };
         let schema = json!({"not": {"type": "object", "required": ["forbidden"]}});
         let manifest = json!({"output_schema": schema, "capabilities": ["http"]});
         world
@@ -74,7 +86,8 @@ impl World {
     fn worker(&self, id: &str) -> (watch::Sender<bool>, JoinHandle<()>) {
         let (stop, stopped) = watch::channel(false);
         let config = WorkerConfig { grace: Duration::from_secs(5), ..WorkerConfig::new(id) };
-        let worker = Worker::new(self.engine.clone(), self.bus.clone(), RUNTIME.clone(), config);
+        let (engine, bus, egress) = (self.engine.clone(), self.bus.clone(), self.egress.clone());
+        let worker = Worker::new(engine, bus, egress, RUNTIME.clone(), config);
         (stop, tokio::spawn(async move { worker.run(stopped).await.unwrap() }))
     }
 
@@ -252,4 +265,36 @@ async fn a_worker_that_stops_lets_its_nodes_end() {
     stop.send(true).unwrap();
     worker.await.unwrap();
     assert_eq!(world.runs(id).await, ["S/0/1=failed"]);
+}
+
+/// PROTO-003, INV-010: from the node to a provider, through the host.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_calls_a_provider_with_a_credential_it_never_sees() {
+    let world = World::new(Duration::from_secs(30)).await;
+    let _worker = world.worker("a");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let echo = |headers: axum::http::HeaderMap| async move {
+        assert_eq!(headers["authorization"], "Bearer hunter2");
+        format!("{headers:?}")
+    };
+    tokio::spawn(async move { axum::serve(listener, axum::Router::new().fallback(echo)).await });
+    let connection = NewConnection {
+        name: "crm".into(),
+        auth: Auth::Bearer,
+        egress_scope: EgressScope::new([address.to_string()]).unwrap(),
+        secret: Some(Secret::new(b"hunter2".to_vec())),
+    };
+    world.connections.put(world.tenant, connection, &world.actor).await.unwrap();
+
+    let call = async |url: String| {
+        let input = json!({"do": "http", "url": url});
+        let id = world.start(json!({"Connection": "crm"}), input).await;
+        world.end(id).await.1
+    };
+    let answer = call(format!("http://{address}/")).await;
+    assert_eq!(answer["status"], 200);
+    assert!(!answer.to_string().contains("hunter2"));
+    let refused = call("http://evil.test/".into()).await;
+    assert!(refused["refused"].as_str().unwrap().contains("scope"));
 }
