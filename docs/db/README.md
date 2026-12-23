@@ -6,6 +6,18 @@
 | ---- | ------- | ------- | ---- |
 | [public.schema_migrations](public.schema_migrations.md) | 1 |  | BASE TABLE |
 | [public.tenants](public.tenants.md) | 3 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
+| [public.workflow_irs](public.workflow_irs.md) | 4 | DAT-013: compiled IR in canonical JSON, addressed by its hash. | BASE TABLE |
+| [public.workflows](public.workflows.md) | 5 |  | BASE TABLE |
+| [public.workflow_versions](public.workflow_versions.md) | 5 | DAT-013: (workflow, version) -> hash. A rollback repoints workflows.current_version. | BASE TABLE |
+| [public.wasm_modules](public.wasm_modules.md) | 8 | DAT-013: node type registry, (name, version) -> hash. The blob lives in the object store. | BASE TABLE |
+| [public.executions](public.executions.md) | 16 |  | BASE TABLE |
+| [public.node_runs](public.node_runs.md) | 20 |  | BASE TABLE |
+| [public.map_state](public.map_state.md) | 8 | DAT-006: one row per Map or Parallel. The CAS on fan_in_status elects the only aggregator. | BASE TABLE |
+| [public.signals](public.signals.md) | 10 | DAT-010: the token is never stored. It is recomputed from this row and the signing key. | BASE TABLE |
+| [public.connections](public.connections.md) | 9 |  | BASE TABLE |
+| [public.audit_heads](public.audit_heads.md) | 3 | OBS-002: last link of each tenant's chain. Its row lock serializes audit inserts per tenant. | BASE TABLE |
+| [public.audit_log](public.audit_log.md) | 12 | DAT-008: append-only, hash-chained per tenant, written in the transaction of the audited action. | BASE TABLE |
+| [public.outbox](public.outbox.md) | 7 | DAT-009: written with the state change, published to NATS afterwards by the relay. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -13,6 +25,22 @@
 | ---- | ------- | ------- | ---- |
 | public.current_tenant_id | uuid |  | FUNCTION |
 | public.enable_tenant_rls | void | target regclass, tenant_column name DEFAULT 'tenant_id'::name | FUNCTION |
+| public.enable_system_sweep | void | target regclass | FUNCTION |
+| public.touch_updated_at | trigger |  | FUNCTION |
+| public.audit_entry_hash | text | e audit_log | FUNCTION |
+| public.audit_log_chain | trigger |  | FUNCTION |
+| public.audit_log_is_append_only | trigger |  | FUNCTION |
+| public.audit_first_broken_seq | int8 |  | FUNCTION |
+
+## Enums
+
+| Name | Values |
+| ---- | ------- |
+| public.retention_class | audit, application, payload |
+| public.execution_status | running, done, failed, cancelled, killed |
+| public.node_run_status | pending, running, done, failed, cancelled, interrupted, killed |
+| public.fan_in_status | pending, aggregating |
+| public.signal_status | waiting, signaled, expired |
 
 ## Relations
 

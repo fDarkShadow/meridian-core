@@ -23,6 +23,16 @@
       ],
       "constraints": [
         {
+          "name": "schema_migrations_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.schema_migrations",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
           "name": "schema_migrations_pkey",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (version)",
@@ -69,6 +79,36 @@
       ],
       "constraints": [
         {
+          "name": "tenants_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "tenants_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "tenants_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
           "name": "tenants_pkey",
           "type": "PRIMARY KEY",
           "def": "PRIMARY KEY (id)",
@@ -79,6 +119,2784 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.workflow_irs",
+      "type": "BASE TABLE",
+      "comment": "DAT-013: compiled IR in canonical JSON, addressed by its hash.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "hash",
+          "type": "sha256_hex",
+          "nullable": false
+        },
+        {
+          "name": "ir",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "workflow_irs_pkey",
+          "def": "CREATE UNIQUE INDEX workflow_irs_pkey ON public.workflow_irs USING btree (tenant_id, hash)",
+          "table": "public.workflow_irs",
+          "columns": [
+            "tenant_id",
+            "hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "workflow_irs_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "workflow_irs_hash_matches",
+          "type": "CHECK",
+          "def": "CHECK (((hash)::text = encode(sha256(convert_to(ir, 'UTF8'::name)), 'hex'::text)))",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "hash",
+            "ir"
+          ]
+        },
+        {
+          "name": "workflow_irs_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL hash",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "hash"
+          ]
+        },
+        {
+          "name": "workflow_irs_ir_not_null",
+          "type": "n",
+          "def": "NOT NULL ir",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "ir"
+          ]
+        },
+        {
+          "name": "workflow_irs_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "workflow_irs_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.workflow_irs",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "workflow_irs_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, hash)",
+          "table": "public.workflow_irs",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "hash"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.workflows",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "current_version",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "workflows_pkey",
+          "def": "CREATE UNIQUE INDEX workflows_pkey ON public.workflows USING btree (tenant_id, id)",
+          "table": "public.workflows",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "workflows_tenant_id_name_key",
+          "def": "CREATE UNIQUE INDEX workflows_tenant_id_name_key ON public.workflows USING btree (tenant_id, name)",
+          "table": "public.workflows",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "workflows_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "workflows_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "workflows_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "workflows_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "workflows_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.workflows",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "workflows_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, id)",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "workflows_tenant_id_name_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (tenant_id, name)",
+          "table": "public.workflows",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        },
+        {
+          "name": "workflows_tenant_id_id_current_version_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, id, current_version) REFERENCES workflow_versions(tenant_id, workflow_id, version)",
+          "table": "public.workflows",
+          "referenced_table": "public.workflow_versions",
+          "columns": [
+            "tenant_id",
+            "id",
+            "current_version"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "workflow_id",
+            "version"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.workflow_versions",
+      "type": "BASE TABLE",
+      "comment": "DAT-013: (workflow, version) -\u003e hash. A rollback repoints workflows.current_version.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "workflow_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "ir_hash",
+          "type": "sha256_hex",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "workflow_versions_pkey",
+          "def": "CREATE UNIQUE INDEX workflow_versions_pkey ON public.workflow_versions USING btree (tenant_id, workflow_id, version)",
+          "table": "public.workflow_versions",
+          "columns": [
+            "tenant_id",
+            "workflow_id",
+            "version"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "workflow_versions_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "workflow_versions_ir_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL ir_hash",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "ir_hash"
+          ]
+        },
+        {
+          "name": "workflow_versions_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "workflow_versions_version_check",
+          "type": "CHECK",
+          "def": "CHECK ((version \u003e 0))",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "workflow_versions_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "workflow_versions_workflow_id_not_null",
+          "type": "n",
+          "def": "NOT NULL workflow_id",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "workflow_id"
+          ]
+        },
+        {
+          "name": "workflow_versions_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.workflow_versions",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "workflow_versions_tenant_id_ir_hash_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, ir_hash) REFERENCES workflow_irs(tenant_id, hash)",
+          "table": "public.workflow_versions",
+          "referenced_table": "public.workflow_irs",
+          "columns": [
+            "tenant_id",
+            "ir_hash"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "hash"
+          ]
+        },
+        {
+          "name": "workflow_versions_tenant_id_workflow_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)",
+          "table": "public.workflow_versions",
+          "referenced_table": "public.workflows",
+          "columns": [
+            "tenant_id",
+            "workflow_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "workflow_versions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, workflow_id, version)",
+          "table": "public.workflow_versions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "workflow_id",
+            "version"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.wasm_modules",
+      "type": "BASE TABLE",
+      "comment": "DAT-013: node type registry, (name, version) -\u003e hash. The blob lives in the object store.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "hash",
+          "type": "sha256_hex",
+          "nullable": false
+        },
+        {
+          "name": "object_ref",
+          "type": "object_ref",
+          "nullable": false
+        },
+        {
+          "name": "size_bytes",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "manifest",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "wasm_modules_pkey",
+          "def": "CREATE UNIQUE INDEX wasm_modules_pkey ON public.wasm_modules USING btree (tenant_id, name, version)",
+          "table": "public.wasm_modules",
+          "columns": [
+            "tenant_id",
+            "name",
+            "version"
+          ]
+        },
+        {
+          "name": "wasm_modules_hash",
+          "def": "CREATE INDEX wasm_modules_hash ON public.wasm_modules USING btree (tenant_id, hash)",
+          "table": "public.wasm_modules",
+          "columns": [
+            "tenant_id",
+            "hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "wasm_modules_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "wasm_modules_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL hash",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "hash"
+          ]
+        },
+        {
+          "name": "wasm_modules_manifest_not_null",
+          "type": "n",
+          "def": "NOT NULL manifest",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "manifest"
+          ]
+        },
+        {
+          "name": "wasm_modules_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "wasm_modules_object_ref_not_null",
+          "type": "n",
+          "def": "NOT NULL object_ref",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "object_ref"
+          ]
+        },
+        {
+          "name": "wasm_modules_output_schema",
+          "type": "CHECK",
+          "def": "CHECK ((COALESCE(jsonb_typeof((manifest -\u003e 'output_schema'::text)), ''::text) = 'object'::text))",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "manifest"
+          ]
+        },
+        {
+          "name": "wasm_modules_size_bytes_check",
+          "type": "CHECK",
+          "def": "CHECK ((size_bytes \u003e 0))",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "wasm_modules_size_bytes_not_null",
+          "type": "n",
+          "def": "NOT NULL size_bytes",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "size_bytes"
+          ]
+        },
+        {
+          "name": "wasm_modules_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "wasm_modules_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "wasm_modules_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.wasm_modules",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "wasm_modules_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, name, version)",
+          "table": "public.wasm_modules",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "name",
+            "version"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.executions",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "workflow_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "version_pin",
+          "type": "sha256_hex",
+          "nullable": false,
+          "comment": "DAT-005: IR hash this execution started with, for its whole life."
+        },
+        {
+          "name": "replay_of",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "deadline",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "comment": "INV-008: execution TTL. Mandatory, so every execution ends."
+        },
+        {
+          "name": "status",
+          "type": "execution_status",
+          "nullable": false,
+          "default": "'running'::execution_status"
+        },
+        {
+          "name": "cancel_requested_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "input_ref",
+          "type": "object_ref",
+          "nullable": false
+        },
+        {
+          "name": "output_ref",
+          "type": "object_ref",
+          "nullable": true
+        },
+        {
+          "name": "error",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "started_by",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "retention_class",
+          "type": "retention_class",
+          "nullable": false,
+          "default": "'payload'::retention_class"
+        },
+        {
+          "name": "payloads_purged_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "executions_pkey",
+          "def": "CREATE UNIQUE INDEX executions_pkey ON public.executions USING btree (id)",
+          "table": "public.executions",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_id_key",
+          "def": "CREATE UNIQUE INDEX executions_tenant_id_id_key ON public.executions USING btree (tenant_id, id)",
+          "table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "executions_running_deadline",
+          "def": "CREATE INDEX executions_running_deadline ON public.executions USING btree (deadline) WHERE (status = 'running'::execution_status)",
+          "table": "public.executions",
+          "columns": [
+            "deadline"
+          ]
+        },
+        {
+          "name": "executions_by_workflow",
+          "def": "CREATE INDEX executions_by_workflow ON public.executions USING btree (tenant_id, workflow_id, created_at DESC)",
+          "table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "workflow_id",
+            "created_at"
+          ]
+        },
+        {
+          "name": "executions_unpurged",
+          "def": "CREATE INDEX executions_unpurged ON public.executions USING btree (updated_at) WHERE ((status \u003c\u003e 'running'::execution_status) AND (payloads_purged_at IS NULL))",
+          "table": "public.executions",
+          "columns": [
+            "updated_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "executions_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "executions_deadline_not_null",
+          "type": "n",
+          "def": "NOT NULL deadline",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "deadline"
+          ]
+        },
+        {
+          "name": "executions_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "executions_input_ref_not_null",
+          "type": "n",
+          "def": "NOT NULL input_ref",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "input_ref"
+          ]
+        },
+        {
+          "name": "executions_retention_class_not_null",
+          "type": "n",
+          "def": "NOT NULL retention_class",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "retention_class"
+          ]
+        },
+        {
+          "name": "executions_started_by_not_null",
+          "type": "n",
+          "def": "NOT NULL started_by",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "started_by"
+          ]
+        },
+        {
+          "name": "executions_status_not_null",
+          "type": "n",
+          "def": "NOT NULL status",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "executions_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "executions_version_pin_not_null",
+          "type": "n",
+          "def": "NOT NULL version_pin",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "version_pin"
+          ]
+        },
+        {
+          "name": "executions_workflow_id_not_null",
+          "type": "n",
+          "def": "NOT NULL workflow_id",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "workflow_id"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.executions",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_version_pin_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, version_pin) REFERENCES workflow_irs(tenant_id, hash)",
+          "table": "public.executions",
+          "referenced_table": "public.workflow_irs",
+          "columns": [
+            "tenant_id",
+            "version_pin"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "hash"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_workflow_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)",
+          "table": "public.executions",
+          "referenced_table": "public.workflows",
+          "columns": [
+            "tenant_id",
+            "workflow_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "executions_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (tenant_id, id)",
+          "table": "public.executions",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "executions_tenant_id_replay_of_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, replay_of) REFERENCES executions(tenant_id, id)",
+          "table": "public.executions",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "replay_of"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "executions_touch",
+          "def": "CREATE TRIGGER executions_touch BEFORE UPDATE ON public.executions FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "public.node_runs",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "node_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "iteration_index",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "attempt",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "node_run_status",
+          "nullable": false,
+          "default": "'pending'::node_run_status"
+        },
+        {
+          "name": "leased_until",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "owned_by_worker",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "comment": "Retries consumed by the current visit. attempt also grows on lease reclaim and on loops."
+        },
+        {
+          "name": "ready_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "A pending run may start from this time. NULL: it waits for its children, a signal or a slot."
+        },
+        {
+          "name": "dispatched_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Last time the run was handed to the bus."
+        },
+        {
+          "name": "timeout_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Deadline of a composite run (a Map item)."
+        },
+        {
+          "name": "input_ref",
+          "type": "object_ref",
+          "nullable": false
+        },
+        {
+          "name": "output_ref",
+          "type": "object_ref",
+          "nullable": true
+        },
+        {
+          "name": "error",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "idempotency_key",
+          "type": "sha256_hex",
+          "nullable": false,
+          "comment": "INV-005: derived from the first key of the run and kept across lease reclaims."
+        },
+        {
+          "name": "retention_class",
+          "type": "retention_class",
+          "nullable": false,
+          "default": "'payload'::retention_class"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "node_runs_pkey",
+          "def": "CREATE UNIQUE INDEX node_runs_pkey ON public.node_runs USING btree (execution_id, node_id, iteration_index, attempt)",
+          "table": "public.node_runs",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt"
+          ]
+        },
+        {
+          "name": "node_runs_expired_leases",
+          "def": "CREATE INDEX node_runs_expired_leases ON public.node_runs USING btree (leased_until) WHERE (status = 'running'::node_run_status)",
+          "table": "public.node_runs",
+          "columns": [
+            "leased_until"
+          ]
+        },
+        {
+          "name": "node_runs_due",
+          "def": "CREATE INDEX node_runs_due ON public.node_runs USING btree (ready_at) WHERE ((status = 'pending'::node_run_status) AND (ready_at IS NOT NULL))",
+          "table": "public.node_runs",
+          "columns": [
+            "ready_at"
+          ]
+        },
+        {
+          "name": "node_runs_timeouts",
+          "def": "CREATE INDEX node_runs_timeouts ON public.node_runs USING btree (timeout_at) WHERE ((status = 'pending'::node_run_status) AND (timeout_at IS NOT NULL))",
+          "table": "public.node_runs",
+          "columns": [
+            "timeout_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "node_runs_attempt_check",
+          "type": "CHECK",
+          "def": "CHECK ((attempt \u003e= 1))",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "attempt"
+          ]
+        },
+        {
+          "name": "node_runs_attempt_not_null",
+          "type": "n",
+          "def": "NOT NULL attempt",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "attempt"
+          ]
+        },
+        {
+          "name": "node_runs_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "node_runs_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL execution_id",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "execution_id"
+          ]
+        },
+        {
+          "name": "node_runs_idempotency_key_not_null",
+          "type": "n",
+          "def": "NOT NULL idempotency_key",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "idempotency_key"
+          ]
+        },
+        {
+          "name": "node_runs_input_ref_not_null",
+          "type": "n",
+          "def": "NOT NULL input_ref",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "input_ref"
+          ]
+        },
+        {
+          "name": "node_runs_iteration_index_check",
+          "type": "CHECK",
+          "def": "CHECK ((iteration_index \u003e= 0))",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "iteration_index"
+          ]
+        },
+        {
+          "name": "node_runs_iteration_index_not_null",
+          "type": "n",
+          "def": "NOT NULL iteration_index",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "iteration_index"
+          ]
+        },
+        {
+          "name": "node_runs_node_id_not_null",
+          "type": "n",
+          "def": "NOT NULL node_id",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "node_id"
+          ]
+        },
+        {
+          "name": "node_runs_retention_class_not_null",
+          "type": "n",
+          "def": "NOT NULL retention_class",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "retention_class"
+          ]
+        },
+        {
+          "name": "node_runs_retry_count_check",
+          "type": "CHECK",
+          "def": "CHECK ((retry_count \u003e= 0))",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "retry_count"
+          ]
+        },
+        {
+          "name": "node_runs_retry_count_not_null",
+          "type": "n",
+          "def": "NOT NULL retry_count",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "retry_count"
+          ]
+        },
+        {
+          "name": "node_runs_running_is_a_lease",
+          "type": "CHECK",
+          "def": "CHECK (((status = 'running'::node_run_status) = ((leased_until IS NOT NULL) AND (owned_by_worker IS NOT NULL))))",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "status",
+            "leased_until",
+            "owned_by_worker"
+          ]
+        },
+        {
+          "name": "node_runs_status_not_null",
+          "type": "n",
+          "def": "NOT NULL status",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "node_runs_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "node_runs_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "node_runs_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.node_runs",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "node_runs_tenant_id_execution_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)",
+          "table": "public.node_runs",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "execution_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "node_runs_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (execution_id, node_id, iteration_index, attempt)",
+          "table": "public.node_runs",
+          "referenced_table": "",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "node_runs_touch",
+          "def": "CREATE TRIGGER node_runs_touch BEFORE UPDATE ON public.node_runs FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "public.map_state",
+      "type": "BASE TABLE",
+      "comment": "DAT-006: one row per Map or Parallel. The CAS on fan_in_status elects the only aggregator.",
+      "columns": [
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "node_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "fan_in_status",
+          "type": "fan_in_status",
+          "nullable": false,
+          "default": "'pending'::fan_in_status"
+        },
+        {
+          "name": "total_items",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "remaining_terminal",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "input_ref",
+          "type": "object_ref",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "map_state_pkey",
+          "def": "CREATE UNIQUE INDEX map_state_pkey ON public.map_state USING btree (execution_id, node_id)",
+          "table": "public.map_state",
+          "columns": [
+            "execution_id",
+            "node_id"
+          ]
+        },
+        {
+          "name": "map_state_missed_fan_in",
+          "def": "CREATE INDEX map_state_missed_fan_in ON public.map_state USING btree (execution_id) WHERE ((fan_in_status = 'pending'::fan_in_status) AND (remaining_terminal = 0))",
+          "table": "public.map_state",
+          "columns": [
+            "execution_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "map_state_check",
+          "type": "CHECK",
+          "def": "CHECK (((remaining_terminal \u003e= 0) AND (remaining_terminal \u003c= total_items)))",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "remaining_terminal",
+            "total_items"
+          ]
+        },
+        {
+          "name": "map_state_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "map_state_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL execution_id",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "execution_id"
+          ]
+        },
+        {
+          "name": "map_state_fan_in_status_not_null",
+          "type": "n",
+          "def": "NOT NULL fan_in_status",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "fan_in_status"
+          ]
+        },
+        {
+          "name": "map_state_input_ref_not_null",
+          "type": "n",
+          "def": "NOT NULL input_ref",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "input_ref"
+          ]
+        },
+        {
+          "name": "map_state_node_id_not_null",
+          "type": "n",
+          "def": "NOT NULL node_id",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "node_id"
+          ]
+        },
+        {
+          "name": "map_state_remaining_terminal_not_null",
+          "type": "n",
+          "def": "NOT NULL remaining_terminal",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "remaining_terminal"
+          ]
+        },
+        {
+          "name": "map_state_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "map_state_total_items_check",
+          "type": "CHECK",
+          "def": "CHECK ((total_items \u003e= 0))",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "total_items"
+          ]
+        },
+        {
+          "name": "map_state_total_items_not_null",
+          "type": "n",
+          "def": "NOT NULL total_items",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "total_items"
+          ]
+        },
+        {
+          "name": "map_state_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.map_state",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "map_state_tenant_id_execution_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)",
+          "table": "public.map_state",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "execution_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "map_state_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (execution_id, node_id)",
+          "table": "public.map_state",
+          "referenced_table": "",
+          "columns": [
+            "execution_id",
+            "node_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.signals",
+      "type": "BASE TABLE",
+      "comment": "DAT-010: the token is never stored. It is recomputed from this row and the signing key.",
+      "columns": [
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "node_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "iteration_index",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "attempt",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "signal_status",
+          "nullable": false,
+          "default": "'waiting'::signal_status"
+        },
+        {
+          "name": "wait_deadline",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "key_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expected_payload_shape",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "signals_pkey",
+          "def": "CREATE UNIQUE INDEX signals_pkey ON public.signals USING btree (execution_id, node_id, iteration_index, attempt)",
+          "table": "public.signals",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt"
+          ]
+        },
+        {
+          "name": "signals_expired",
+          "def": "CREATE INDEX signals_expired ON public.signals USING btree (wait_deadline) WHERE (status = 'waiting'::signal_status)",
+          "table": "public.signals",
+          "columns": [
+            "wait_deadline"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "signals_attempt_not_null",
+          "type": "n",
+          "def": "NOT NULL attempt",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "attempt"
+          ]
+        },
+        {
+          "name": "signals_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "signals_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL execution_id",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "execution_id"
+          ]
+        },
+        {
+          "name": "signals_expected_payload_shape_not_null",
+          "type": "n",
+          "def": "NOT NULL expected_payload_shape",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "expected_payload_shape"
+          ]
+        },
+        {
+          "name": "signals_iteration_index_not_null",
+          "type": "n",
+          "def": "NOT NULL iteration_index",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "iteration_index"
+          ]
+        },
+        {
+          "name": "signals_key_id_not_null",
+          "type": "n",
+          "def": "NOT NULL key_id",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "key_id"
+          ]
+        },
+        {
+          "name": "signals_node_id_not_null",
+          "type": "n",
+          "def": "NOT NULL node_id",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "node_id"
+          ]
+        },
+        {
+          "name": "signals_status_not_null",
+          "type": "n",
+          "def": "NOT NULL status",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "signals_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "signals_wait_deadline_not_null",
+          "type": "n",
+          "def": "NOT NULL wait_deadline",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "wait_deadline"
+          ]
+        },
+        {
+          "name": "signals_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.signals",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "signals_tenant_id_execution_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)",
+          "table": "public.signals",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "execution_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "signals_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (execution_id, node_id, iteration_index, attempt)",
+          "table": "public.signals",
+          "referenced_table": "",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.connections",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "auth",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "auth_config",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "egress_scope",
+          "type": "text[]",
+          "nullable": false,
+          "comment": "SEC-011: hosts this credential may be sent to. Empty means none."
+        },
+        {
+          "name": "secret_ref",
+          "type": "text",
+          "nullable": true,
+          "comment": "DAT-007: reference resolved by the SecretProvider."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "connections_pkey",
+          "def": "CREATE UNIQUE INDEX connections_pkey ON public.connections USING btree (tenant_id, id)",
+          "table": "public.connections",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "connections_tenant_id_name_key",
+          "def": "CREATE UNIQUE INDEX connections_tenant_id_name_key ON public.connections USING btree (tenant_id, name)",
+          "table": "public.connections",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "connections_auth_check",
+          "type": "CHECK",
+          "def": "CHECK ((auth = ANY (ARRAY['none'::text, 'bearer'::text, 'basic'::text, 'header'::text, 'oauth2'::text])))",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "auth"
+          ]
+        },
+        {
+          "name": "connections_auth_config_not_null",
+          "type": "n",
+          "def": "NOT NULL auth_config",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "auth_config"
+          ]
+        },
+        {
+          "name": "connections_auth_not_null",
+          "type": "n",
+          "def": "NOT NULL auth",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "auth"
+          ]
+        },
+        {
+          "name": "connections_check",
+          "type": "CHECK",
+          "def": "CHECK (((auth = 'none'::text) = (secret_ref IS NULL)))",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "auth",
+            "secret_ref"
+          ]
+        },
+        {
+          "name": "connections_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "connections_egress_scope_not_null",
+          "type": "n",
+          "def": "NOT NULL egress_scope",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "egress_scope"
+          ]
+        },
+        {
+          "name": "connections_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "connections_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "connections_secret_ref_check",
+          "type": "CHECK",
+          "def": "CHECK ((secret_ref ~ '^secret:[0-9a-f-]{36}$'::text))",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "secret_ref"
+          ]
+        },
+        {
+          "name": "connections_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "connections_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "connections_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.connections",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "connections_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, id)",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "connections_tenant_id_name_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (tenant_id, name)",
+          "table": "public.connections",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "connections_touch",
+          "def": "CREATE TRIGGER connections_touch BEFORE UPDATE ON public.connections FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "public.audit_heads",
+      "type": "BASE TABLE",
+      "comment": "OBS-002: last link of each tenant's chain. Its row lock serializes audit inserts per tenant.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "seq",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "hash",
+          "type": "sha256_hex",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "audit_heads_pkey",
+          "def": "CREATE UNIQUE INDEX audit_heads_pkey ON public.audit_heads USING btree (tenant_id)",
+          "table": "public.audit_heads",
+          "columns": [
+            "tenant_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_heads_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL hash",
+          "table": "public.audit_heads",
+          "referenced_table": "",
+          "columns": [
+            "hash"
+          ]
+        },
+        {
+          "name": "audit_heads_seq_not_null",
+          "type": "n",
+          "def": "NOT NULL seq",
+          "table": "public.audit_heads",
+          "referenced_table": "",
+          "columns": [
+            "seq"
+          ]
+        },
+        {
+          "name": "audit_heads_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.audit_heads",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "audit_heads_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.audit_heads",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_heads_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id)",
+          "table": "public.audit_heads",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.audit_log",
+      "type": "BASE TABLE",
+      "comment": "DAT-008: append-only, hash-chained per tenant, written in the transaction of the audited action.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "seq",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "ts",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "actor",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "result",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "motif",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "trace_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "prev_hash",
+          "type": "sha256_hex",
+          "nullable": false
+        },
+        {
+          "name": "hash",
+          "type": "sha256_hex",
+          "nullable": false
+        },
+        {
+          "name": "retention_class",
+          "type": "retention_class",
+          "nullable": false,
+          "default": "'audit'::retention_class"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "audit_log_pkey",
+          "def": "CREATE UNIQUE INDEX audit_log_pkey ON public.audit_log USING btree (tenant_id, seq)",
+          "table": "public.audit_log",
+          "columns": [
+            "tenant_id",
+            "seq"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "audit_log_action_not_null",
+          "type": "n",
+          "def": "NOT NULL action",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "action"
+          ]
+        },
+        {
+          "name": "audit_log_actor",
+          "type": "CHECK",
+          "def": "CHECK ((actor ~ '^(user:[^@]+|agent:[^@]+@user:[^@]+|system:[a-z_-]+|ttl_exceeded)$'::text))",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "actor"
+          ]
+        },
+        {
+          "name": "audit_log_actor_not_null",
+          "type": "n",
+          "def": "NOT NULL actor",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "actor"
+          ]
+        },
+        {
+          "name": "audit_log_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL hash",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "hash"
+          ]
+        },
+        {
+          "name": "audit_log_motif_check",
+          "type": "CHECK",
+          "def": "CHECK ((btrim(motif) \u003c\u003e ''::text))",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "motif"
+          ]
+        },
+        {
+          "name": "audit_log_motif_for_kill",
+          "type": "CHECK",
+          "def": "CHECK (((action !~~ '%:kill'::text) OR (motif IS NOT NULL)))",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "action",
+            "motif"
+          ]
+        },
+        {
+          "name": "audit_log_prev_hash_not_null",
+          "type": "n",
+          "def": "NOT NULL prev_hash",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "prev_hash"
+          ]
+        },
+        {
+          "name": "audit_log_resource_not_null",
+          "type": "n",
+          "def": "NOT NULL resource",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "resource"
+          ]
+        },
+        {
+          "name": "audit_log_result_check",
+          "type": "CHECK",
+          "def": "CHECK ((result = ANY (ARRAY['success'::text, 'denied'::text, 'failure'::text])))",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "result"
+          ]
+        },
+        {
+          "name": "audit_log_result_not_null",
+          "type": "n",
+          "def": "NOT NULL result",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "result"
+          ]
+        },
+        {
+          "name": "audit_log_retention_class_not_null",
+          "type": "n",
+          "def": "NOT NULL retention_class",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "retention_class"
+          ]
+        },
+        {
+          "name": "audit_log_seq_not_null",
+          "type": "n",
+          "def": "NOT NULL seq",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "seq"
+          ]
+        },
+        {
+          "name": "audit_log_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "audit_log_ts_not_null",
+          "type": "n",
+          "def": "NOT NULL ts",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "ts"
+          ]
+        },
+        {
+          "name": "audit_log_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.audit_log",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "audit_log_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, seq)",
+          "table": "public.audit_log",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "seq"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "audit_log_chain",
+          "def": "CREATE TRIGGER audit_log_chain BEFORE INSERT ON public.audit_log FOR EACH ROW EXECUTE FUNCTION audit_log_chain()"
+        },
+        {
+          "name": "audit_log_append_only",
+          "def": "CREATE TRIGGER audit_log_append_only BEFORE DELETE OR UPDATE OR TRUNCATE ON public.audit_log FOR EACH STATEMENT EXECUTE FUNCTION audit_log_is_append_only()"
+        }
+      ]
+    },
+    {
+      "name": "public.outbox",
+      "type": "BASE TABLE",
+      "comment": "DAT-009: written with the state change, published to NATS afterwards by the relay.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "message_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "outbox_pkey",
+          "def": "CREATE UNIQUE INDEX outbox_pkey ON public.outbox USING btree (id)",
+          "table": "public.outbox",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "outbox_unpublished",
+          "def": "CREATE INDEX outbox_unpublished ON public.outbox USING btree (id) WHERE (published_at IS NULL)",
+          "table": "public.outbox",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "outbox_published",
+          "def": "CREATE INDEX outbox_published ON public.outbox USING btree (published_at) WHERE (published_at IS NOT NULL)",
+          "table": "public.outbox",
+          "columns": [
+            "published_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "outbox_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "outbox_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "outbox_message_id_not_null",
+          "type": "n",
+          "def": "NOT NULL message_id",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "message_id"
+          ]
+        },
+        {
+          "name": "outbox_payload_not_null",
+          "type": "n",
+          "def": "NOT NULL payload",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "payload"
+          ]
+        },
+        {
+          "name": "outbox_subject_not_null",
+          "type": "n",
+          "def": "NOT NULL subject",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "subject"
+          ]
+        },
+        {
+          "name": "outbox_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "outbox_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.outbox",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "outbox_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.outbox",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "table": "public.workflow_irs",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.workflows",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.workflows",
+      "columns": [
+        "tenant_id",
+        "id",
+        "current_version"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflow_versions",
+      "parent_columns": [
+        "tenant_id",
+        "workflow_id",
+        "version"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (tenant_id, id, current_version) REFERENCES workflow_versions(tenant_id, workflow_id, version)"
+    },
+    {
+      "table": "public.workflow_versions",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.workflow_versions",
+      "columns": [
+        "tenant_id",
+        "ir_hash"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflow_irs",
+      "parent_columns": [
+        "tenant_id",
+        "hash"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, ir_hash) REFERENCES workflow_irs(tenant_id, hash)"
+    },
+    {
+      "table": "public.workflow_versions",
+      "columns": [
+        "tenant_id",
+        "workflow_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflows",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)"
+    },
+    {
+      "table": "public.wasm_modules",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.executions",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.executions",
+      "columns": [
+        "tenant_id",
+        "version_pin"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflow_irs",
+      "parent_columns": [
+        "tenant_id",
+        "hash"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, version_pin) REFERENCES workflow_irs(tenant_id, hash)"
+    },
+    {
+      "table": "public.executions",
+      "columns": [
+        "tenant_id",
+        "workflow_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflows",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)"
+    },
+    {
+      "table": "public.executions",
+      "columns": [
+        "tenant_id",
+        "replay_of"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (tenant_id, replay_of) REFERENCES executions(tenant_id, id)"
+    },
+    {
+      "table": "public.node_runs",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.node_runs",
+      "columns": [
+        "tenant_id",
+        "execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)"
+    },
+    {
+      "table": "public.map_state",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.map_state",
+      "columns": [
+        "tenant_id",
+        "execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)"
+    },
+    {
+      "table": "public.signals",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.signals",
+      "columns": [
+        "tenant_id",
+        "execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)"
+    },
+    {
+      "table": "public.connections",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.audit_heads",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.audit_log",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.outbox",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
     }
   ],
   "functions": [
@@ -93,11 +2911,94 @@
       "return_type": "void",
       "arguments": "target regclass, tenant_column name DEFAULT 'tenant_id'::name",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.enable_system_sweep",
+      "return_type": "void",
+      "arguments": "target regclass",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.touch_updated_at",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.audit_entry_hash",
+      "return_type": "text",
+      "arguments": "e audit_log",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.audit_log_chain",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.audit_log_is_append_only",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.audit_first_broken_seq",
+      "return_type": "int8",
+      "arguments": "",
+      "type": "FUNCTION"
+    }
+  ],
+  "enums": [
+    {
+      "name": "public.retention_class",
+      "values": [
+        "audit",
+        "application",
+        "payload"
+      ]
+    },
+    {
+      "name": "public.execution_status",
+      "values": [
+        "running",
+        "done",
+        "failed",
+        "cancelled",
+        "killed"
+      ]
+    },
+    {
+      "name": "public.node_run_status",
+      "values": [
+        "pending",
+        "running",
+        "done",
+        "failed",
+        "cancelled",
+        "interrupted",
+        "killed"
+      ]
+    },
+    {
+      "name": "public.fan_in_status",
+      "values": [
+        "pending",
+        "aggregating"
+      ]
+    },
+    {
+      "name": "public.signal_status",
+      "values": [
+        "waiting",
+        "signaled",
+        "expired"
+      ]
     }
   ],
   "driver": {
     "name": "postgres",
-    "database_version": "PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+    "database_version": "PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
     "meta": {
       "current_schema": "public",
       "search_paths": [

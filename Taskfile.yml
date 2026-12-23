@@ -86,7 +86,7 @@ tasks:
   db:docs:
     desc: Regenerate schema documentation from the live database with tbls.
     cmds:
-      - tbls doc --rm-dist ./docs/db
+      - tbls doc --rm-dist
 
   db:docs:check:
     desc: Fail if committed schema docs have drifted from the live schema.
