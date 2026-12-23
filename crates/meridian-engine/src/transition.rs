@@ -52,6 +52,10 @@ pub(crate) enum Step {
         iteration: u32,
         input_ref: PayloadRef,
     },
+    /// Runs a state without I/O whose row already exists.
+    Resume {
+        run: Run,
+    },
     Completed {
         run: Run,
         result: Value,
@@ -121,6 +125,7 @@ impl<'a> Transition<'a> {
                         self.enter(node, iteration, input_ref).await?;
                     }
                 }
+                Step::Resume { run } => self.instant(run).await?,
                 Step::Completed { run, result } => self.completed(run, result).await?,
                 Step::Failed { run, failure } => self.failed(run, failure).await?,
                 Step::Stopped { run, status } => {
@@ -130,6 +135,9 @@ impl<'a> Transition<'a> {
                     self.scope_ended(&node, iteration, outcome).await?;
                 }
             }
+        }
+        if self.execution.cancel_requested && !self.execution.status.is_terminal() {
+            self.settle_cancellation().await?;
         }
         self.payloads.flush().await
     }

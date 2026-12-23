@@ -76,7 +76,8 @@ impl Transition<'_> {
         .execute(&mut *self.connection)
         .await?;
         if total == 0 {
-            return self.fan_in(&run.node).await;
+            self.fan_in(&run.node).await?;
+            return Ok(());
         }
         for _ in 0..concurrency.min(children.len()) {
             self.start_next_child(&run.node, located).await?;
@@ -211,17 +212,19 @@ impl Transition<'_> {
         };
         if outcome.is_err() && fail_fast {
             self.stop_below(fan_out, None).await?;
-            return self.fan_in(fan_out).await;
+            self.fan_in(fan_out).await?;
+            return Ok(());
         }
         if remaining == 0 {
-            return self.fan_in(fan_out).await;
+            self.fan_in(fan_out).await?;
+            return Ok(());
         }
         self.start_next_child(fan_out, &located).await
     }
 
     /// `LIFE-012`: the compare-and-swap elects one aggregator. Called by the last child to end
     /// (push) and by the reconciler (pull).
-    pub(crate) async fn fan_in(&mut self, fan_out: &NodePath) -> Result<()> {
+    pub(crate) async fn fan_in(&mut self, fan_out: &NodePath) -> Result<bool> {
         let won: Option<String> = sqlx::query_scalar(
             "UPDATE map_state SET fan_in_status = 'aggregating'
              WHERE execution_id = $1 AND node_id = $2 AND fan_in_status = 'pending'
@@ -232,7 +235,7 @@ impl Transition<'_> {
         .bind(fan_out.as_str())
         .fetch_optional(&mut *self.connection)
         .await?;
-        let Some(input_ref) = won else { return Ok(()) };
+        let Some(input_ref) = won else { return Ok(false) };
         let run = Run {
             node: fan_out.clone(),
             iteration: 0,
@@ -269,7 +272,7 @@ impl Transition<'_> {
             let failure = Failure::new(ERROR_BRANCH_FAILED, cause);
             self.push(Step::Failed { run, failure });
         }
-        Ok(())
+        Ok(true)
     }
 
     /// Ends every run below a fan-out, or below one of its items. A running node may have
