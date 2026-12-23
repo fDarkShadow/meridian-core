@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use meridian_engine::{
     Assignment, Claim, Db, Dispatch, Engine, EngineConfig, Message, NewModule, Outcome, PayloadRef,
-    PayloadStore, Recorded, StartRequest,
+    PayloadStore, Recorded, SignalKeys, StartRequest,
 };
 use meridian_ir::Format;
 use meridian_testkit::TestDb;
-use meridian_types::{Actor, ExecutionId, NodeRunKey, TenantId, WorkflowId};
+use meridian_types::{Actor, ExecutionId, NodeRunKey, Secret, TenantId, WorkflowId};
 use object_store::memory::InMemory;
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -29,7 +29,7 @@ pub struct World {
 
 impl World {
     pub async fn new() -> Self {
-        Self::with(EngineConfig::default()).await
+        Self::with(EngineConfig::new(signal_keys(&["k1"]))).await
     }
 
     pub async fn with(config: EngineConfig) -> Self {
@@ -176,6 +176,12 @@ impl World {
     pub async fn count(&self, query: &'static str, id: ExecutionId) -> i64 {
         sqlx::query_scalar(query).bind(id.0).fetch_one(&self.admin).await.unwrap()
     }
+}
+
+/// Newest first. The same id always gives the same key.
+pub fn signal_keys(ids: &[&str]) -> SignalKeys {
+    let key = |id: &&str| (id.to_string(), Secret::new(id.repeat(32).into_bytes()));
+    SignalKeys::new(ids.iter().map(key).collect()).unwrap()
 }
 
 pub fn task(extra: Value) -> Value {

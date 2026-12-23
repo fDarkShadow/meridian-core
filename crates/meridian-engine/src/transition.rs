@@ -20,7 +20,7 @@ use time::OffsetDateTime;
 use crate::audit::{self, AuditEntry, AuditResult};
 use crate::outbox::{enqueue, Dispatch, Event, Message};
 use crate::payload::{PayloadRef, Payloads};
-use crate::{EngineError, Failure, Result};
+use crate::{Engine, EngineError, Failure, Result};
 
 /// States without I/O run inside the transaction that reaches them. Past this many, the rest is
 /// left to the reconciler so that no transaction grows without limit.
@@ -78,6 +78,7 @@ pub(crate) enum Step {
 
 /// Moves one locked execution forward inside one transaction.
 pub(crate) struct Transition<'a> {
+    pub engine: &'a Engine,
     pub connection: &'a mut PgConnection,
     pub execution: Execution,
     pub ir: Arc<Ir>,
@@ -93,13 +94,14 @@ enum Instant {
 
 impl<'a> Transition<'a> {
     pub fn new(
+        engine: &'a Engine,
         connection: &'a mut PgConnection,
         execution: Execution,
         ir: Arc<Ir>,
         payloads: Payloads,
     ) -> Self {
         let steps = VecDeque::new();
-        Self { connection, execution, ir, payloads, steps, instant_states: 0 }
+        Self { engine, connection, execution, ir, payloads, steps, instant_states: 0 }
     }
 
     pub fn push(&mut self, step: Step) {
@@ -242,8 +244,8 @@ impl<'a> Transition<'a> {
         located: &Located<'_>,
         wait: &meridian_ir::Wait,
     ) -> Result<()> {
-        if wait.signal.is_some() {
-            return Err(EngineError::Invalid("waiting for a signal is not supported yet".into()));
+        if let Some(signal) = &wait.signal {
+            return self.wait_for_signal(&run, signal).await;
         }
         let delay = match (wait.seconds, wait.until, &wait.until_path) {
             (Some(seconds), ..) => Ok(f64::from(seconds)),
