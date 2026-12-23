@@ -4,6 +4,12 @@
 
 use std::fmt;
 
+/// `SEC-006`: it prints as `[REDACTED]`, and it has no serialization, so it cannot reach a
+/// column, a log or a message:
+///
+/// ```compile_fail,E0277
+/// serde_json::to_string(&meridian_types::Secret::new("hunter2")).unwrap();
+/// ```
 pub struct Secret<T>(T);
 
 impl<T> Secret<T> {
@@ -11,12 +17,12 @@ impl<T> Secret<T> {
         Self(value)
     }
 
-    // Sole unwrap path, pending the host I/O capability (spec/03-node-protocol.md) that
-    // should gate it instead once it exists.
+    /// `SEC-007`: the sole way out. Clippy refuses a call that has no explicit exception.
     pub fn expose_secret(&self) -> &T {
         &self.0
     }
 
+    /// `SEC-008`: what comes out of a secret is a secret.
     pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Secret<U> {
         Secret(f(self.0))
     }
@@ -35,6 +41,7 @@ impl<T> fmt::Display for Secret<T> {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
 

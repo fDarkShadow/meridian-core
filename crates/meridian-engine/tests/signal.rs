@@ -1,4 +1,4 @@
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::disallowed_methods)]
 // SPDX-FileCopyrightText: 2026 Florian Schaal
 // SPDX-License-Identifier: BUSL-1.1
 // Change Date: one year after this version is published. Change License: Apache-2.0.

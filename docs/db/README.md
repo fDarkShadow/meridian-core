@@ -18,6 +18,8 @@
 | [public.audit_heads](public.audit_heads.md) | 3 | OBS-002: last link of each tenant's chain. Its row lock serializes audit inserts per tenant. | BASE TABLE |
 | [public.audit_log](public.audit_log.md) | 12 | DAT-008: append-only, hash-chained per tenant, written in the transaction of the audited action. | BASE TABLE |
 | [public.outbox](public.outbox.md) | 7 | DAT-009: written with the state change, published to NATS afterwards by the relay. | BASE TABLE |
+| [public.tenant_keys](public.tenant_keys.md) | 5 | SEC-003: data-encryption keys, each encrypted by the key-encryption key named in kek_id. | BASE TABLE |
+| [public.secrets](public.secrets.md) | 6 |  | BASE TABLE |
 
 ## Stored procedures and functions
 

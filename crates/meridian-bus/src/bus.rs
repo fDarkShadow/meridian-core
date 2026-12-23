@@ -75,6 +75,7 @@ impl Bus {
     /// Connects and creates the streams that are missing.
     pub async fn connect(config: &BusConfig) -> Result<Self> {
         let mut options = ConnectOptions::new().name("meridian").retry_on_initial_connect();
+        #[allow(clippy::disallowed_methods)]
         if let Some((user, password)) = &config.login {
             options = options.user_and_password(user.clone(), password.expose_secret().clone());
         }

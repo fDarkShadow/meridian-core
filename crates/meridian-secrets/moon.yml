@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+$schema: 'https://moonrepo.dev/schemas/project.json'
+
+layer: 'library'
+language: 'rust'
+
+fileGroups:
+  sources:
+    - 'src/**/*'
+    - 'tests/**/*'
+    - 'Cargo.toml'
+    - '/crates/*/src/**/*'
+    - '/Cargo.toml'
+    - '/Cargo.lock'
+
+tasks:
+  build:
+    command: 'cargo build -p meridian-secrets'
+    inputs: ['@group(sources)']
+
+  test:
+    command: 'cargo test -p meridian-secrets'
+    deps: ['build']
+    inputs: ['@group(sources)']
+
+  lint:
+    command: 'cargo clippy -p meridian-secrets --all-targets -- -D warnings'
+    inputs: ['@group(sources)']
+
+  format:
+    command: 'cargo fmt -p meridian-secrets -- --check'
+    inputs: ['@group(sources)']
