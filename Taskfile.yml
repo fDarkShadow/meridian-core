@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
 version: '3'
 
 dotenv: ['.env']
@@ -42,6 +46,12 @@ tasks:
     desc: Run the license/SCA scan (spec/10-licensing.md LIC-008).
     cmds:
       - cargo deny check
+      - scripts/license-headers.sh
+
+  license:fix:
+    desc: Add the BSL header to the source files that lack it.
+    cmds:
+      - scripts/license-headers.sh --fix
 
   db:up:
     desc: Apply pending database migrations.

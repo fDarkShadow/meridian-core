@@ -1,0 +1,2 @@
+# GitHub logins with a signed CLA on file (legal/CLA.md), one per line.
+fDarkShadow

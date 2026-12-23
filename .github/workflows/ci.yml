@@ -1,9 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A newer push makes the run of a pull request useless. On main, every commit is tested.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DATABASE_URL: postgres://meridian:meridian@localhost:5432/meridian?sslmode=disable
@@ -141,6 +150,30 @@ jobs:
             "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz" \
             | tar -xz --strip-components=1 -C /usr/local/bin --wildcards '*/cargo-deny'
       - run: cargo-deny check
+      - name: BSL header in every source file (LIC-009)
+        run: scripts/license-headers.sh
+
+  cla:
+    name: CLA (LIC-005)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      # The list is read from main, so a pull request cannot sign for its own author.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          path: trusted
+      - uses: actions/checkout@v7
+        with:
+          path: proposed
+      - name: The author has signed the CLA
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          # main has no list until the pull request that introduces it is merged.
+          source=trusted
+          [ -f trusted/legal/cla-signatories.txt ] || source=proposed
+          "$source/scripts/check-cla.sh" "$AUTHOR" "$source/legal/cla-signatories.txt"
 
   docker:
     name: Docker bake
