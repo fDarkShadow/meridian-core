@@ -107,6 +107,15 @@ pub struct Assignment {
     pub lease: Duration,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Heartbeat {
+    Held,
+    /// Held, and a cancellation is asked (`LIFE-014`).
+    Cancelled,
+    /// Reclaimed or killed. The worker stops the node.
+    Lost,
+}
+
 /// Whether a completion was recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Recorded {
@@ -126,6 +135,10 @@ impl Engine {
 
     pub fn payloads(&self) -> &PayloadStore {
         &self.payloads
+    }
+
+    pub fn lease(&self) -> Duration {
+        self.config.lease
     }
 
     pub async fn start(&self, tenant: TenantId, request: StartRequest<'_>) -> Result<ExecutionId> {
@@ -286,18 +299,20 @@ impl Engine {
         Ok(Claim::Run(Box::new(assignment)))
     }
 
-    /// Extends the lease. `false` means it is lost: the worker must stop the node.
+    /// Extends the lease, and tells what the execution became. A worker that missed a signal of
+    /// the bus learns it here.
     pub async fn heartbeat(
         &self,
         tenant: TenantId,
         key: &NodeRunKey,
         worker: &str,
-    ) -> Result<bool> {
+    ) -> Result<Heartbeat> {
         let mut tx = self.db.tenant(tenant).await?;
-        let updated = sqlx::query(
+        let cancelled: Option<bool> = sqlx::query_scalar(
             "UPDATE node_runs SET leased_until = now() + make_interval(secs => $6)
              WHERE execution_id = $1 AND node_id = $2 AND iteration_index = $3 AND attempt = $4
-               AND status = 'running' AND owned_by_worker = $5",
+               AND status = 'running' AND owned_by_worker = $5
+             RETURNING (SELECT cancel_requested_at IS NOT NULL FROM executions WHERE id = $1)",
         )
         .bind(key.execution_id.0)
         .bind(&key.node_id)
@@ -305,10 +320,14 @@ impl Engine {
         .bind(key.attempt.cast_signed())
         .bind(worker)
         .bind(self.config.lease.as_secs_f64())
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(updated.rows_affected() == 1)
+        Ok(match cancelled {
+            Some(false) => Heartbeat::Held,
+            Some(true) => Heartbeat::Cancelled,
+            None => Heartbeat::Lost,
+        })
     }
 
     /// `LIFE-001`: records the result and the new frontier in one transaction. The worker

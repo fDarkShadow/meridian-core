@@ -20,9 +20,9 @@ mod transition;
 pub use audit::{record as record_audit, AuditEntry, AuditResult};
 pub use control::StopScope;
 pub use db::Db;
-pub use definitions::{Deployed, NewModule};
+pub use definitions::{Deployed, ModuleRecord, NewModule};
 pub use engine::{
-    Assignment, Claim, Engine, EngineConfig, Failure, Outcome, Recorded, StartRequest,
+    Assignment, Claim, Engine, EngineConfig, Failure, Heartbeat, Outcome, Recorded, StartRequest,
 };
 pub use error::{EngineError, Result};
 pub use outbox::{CancelSignal, Dispatch, Event, Message, StopMode};
