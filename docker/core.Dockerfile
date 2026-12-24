@@ -3,38 +3,46 @@
 # SPDX-License-Identifier: BUSL-1.1
 # Change Date: one year after this version is published. Change License: Apache-2.0.
 
-# Multi-stage build: static musl binary -> distroless, rootless runtime image.
-# The build and runtime versions are architecturally separate: the builder is a full
-# Debian-based Rust toolchain, but nothing from it (shell, package manager, libc headers)
-# reaches the final image — only the compiled static binary does.
-
-FROM rust:1.100-trixie AS builder
+# The builder runs on the machine that builds and compiles for the other architecture. Only the
+# binary leaves it.
+FROM --platform=$BUILDPLATFORM rust:1.100-trixie AS builder
 WORKDIR /build
 
-RUN rustup target add x86_64-unknown-linux-musl \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends musl-tools \
-    && rm -rf /var/lib/apt/lists/*
+ARG TARGETARCH
+RUN [ "$TARGETARCH" = "$(dpkg --print-architecture)" ] || { \
+        apt-get update \
+        && apt-get install -y --no-install-recommends "crossbuild-essential-$TARGETARCH" \
+        && rm -rf /var/lib/apt/lists/*; \
+    }
 
-# Cache dependency compilation separately from source changes.
-COPY Cargo.toml Cargo.lock ./
-COPY crates/meridian-core/Cargo.toml crates/meridian-core/Cargo.toml
-RUN mkdir -p crates/meridian-core/src \
-    && echo "fn main() {}" > crates/meridian-core/src/main.rs \
-    && echo "" > crates/meridian-core/src/lib.rs \
-    && cargo build --release --target x86_64-unknown-linux-musl -p meridian-core \
-    && rm -rf crates/meridian-core/src
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc \
+    CC_aarch64_unknown_linux_gnu=aarch64-linux-gnu-gcc \
+    CXX_aarch64_unknown_linux_gnu=aarch64-linux-gnu-g++ \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+    CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
+    CXX_x86_64_unknown_linux_gnu=x86_64-linux-gnu-g++
 
-COPY crates/meridian-core ./crates/meridian-core
-RUN touch crates/meridian-core/src/main.rs crates/meridian-core/src/lib.rs \
-    && cargo build --release --target x86_64-unknown-linux-musl -p meridian-core
+COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
+COPY crates ./crates
+COPY wit ./wit
+COPY db/migrations ./db/migrations
 
-# distroless "nonroot" images already run as an unprivileged, non-root UID/GID (65532) with
-# no shell and no package manager (INV-010-adjacent posture: minimize what a compromised
-# process can reach, applied to the container itself rather than the WASM sandbox).
-FROM gcr.io/distroless/static-debian13:nonroot AS runtime
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/build/target,id=target-$TARGETARCH \
+    case "$TARGETARCH" in \
+        amd64) target=x86_64-unknown-linux-gnu ;; \
+        arm64) target=aarch64-unknown-linux-gnu ;; \
+        *) echo "unknown architecture $TARGETARCH" && exit 1 ;; \
+    esac \
+    && rustup target add "$target" \
+    && cargo build --release --locked --target "$target" -p meridian-core \
+    && cp "target/$target/release/meridian-core" /meridian-core
 
-COPY --from=builder /build/target/x86_64-unknown-linux-musl/release/meridian-core /app/meridian-core
+# No shell, no package manager, and a user without privileges.
+FROM gcr.io/distroless/cc-debian13:nonroot AS runtime
+
+COPY --from=builder /meridian-core /app/meridian-core
 
 USER nonroot:nonroot
+EXPOSE 8080
 ENTRYPOINT ["/app/meridian-core"]

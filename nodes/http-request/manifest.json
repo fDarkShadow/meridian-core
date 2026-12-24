@@ -1,0 +1,12 @@
+{
+  "description": "Makes an HTTP request and returns its answer.",
+  "capabilities": ["http"],
+  "output_schema": {
+    "type": "object",
+    "required": ["status", "body"],
+    "properties": {
+      "status": { "type": "integer" },
+      "body": {}
+    }
+  }
+}

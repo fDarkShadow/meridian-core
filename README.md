@@ -29,6 +29,18 @@ task setup     # starts Postgres 18, applies migrations, builds the workspace
 task ci        # lint + test + license scan + schema-docs-drift check, same as CI
 ```
 
+To run the engine itself, point it to an OpenID Connect provider whose tokens carry the claims
+`tenant_id` and `roles`:
+
+```sh
+task dev:init ISSUER=https://id.example.com/realms/meridian
+task dev:tenant -- --name acme --admin-role admin   # prints the id of the tenant
+task dev                                            # http://localhost:8080
+```
+
+`docker/config.example.json` shows every setting. The file names the files that hold the
+secrets, and never holds one.
+
 Common commands (`task --list` for the full set): `task build`, `task test`, `task lint`,
 `task fmt`, `task db:new -- <name>`, `task db:up`, `task db:docs`, `task docker:build`.
 

@@ -21,7 +21,10 @@ tasks:
     deps: ['build']
     inputs:
       - 'src/**/*'
+      - 'tests/**/*'
       - 'Cargo.toml'
+      - '/docker/*.json'
+      - '/nodes/http-request/**/*'
 
   lint:
     command: 'cargo clippy -p meridian-core --all-targets -- -D warnings'

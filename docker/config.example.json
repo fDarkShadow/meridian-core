@@ -1,0 +1,22 @@
+{
+  "listen": "0.0.0.0:8080",
+  "database": { "url_file": "/run/secrets/database-url" },
+  "nats": { "url": "nats://nats:4222" },
+  "objects": {
+    "type": "s3",
+    "endpoint": "https://rustfs:9000",
+    "bucket": "meridian",
+    "access_key_id_file": "/run/secrets/s3-access-key-id",
+    "secret_access_key_file": "/run/secrets/s3-secret-access-key"
+  },
+  "keyring_file": "/run/secrets/keyring.json",
+  "signal_keys_file": "/run/secrets/signal-keys.json",
+  "auth": {
+    "issuers": [{ "issuer": "https://id.example.com/realms/meridian", "audience": "meridian" }]
+  },
+  "worker": { "concurrency": 32, "max_memory_mib": 512 },
+  "retention": { "payload_days": 30, "outbox_hours": 24 },
+  "sinks": [
+    { "name": "collector", "to": { "type": "otlp", "endpoint": "https://collector:4318/v1/logs" } }
+  ]
+}
