@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Change Date: one year after this version is published. Change License: Apache-2.0.
 
+use std::collections::BTreeSet;
+
 use serde_json::Value;
 use thiserror::Error;
 
@@ -45,6 +47,59 @@ impl PayloadSchema {
         } else {
             Err(SchemaError::Mismatch(locations))
         }
+    }
+}
+
+/// The names of the fields that a schema marks as sensitive, at any depth. `None` when it marks
+/// something that has no name, such as the items of a list.
+pub fn sensitive_names(schema: &Value) -> Option<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    let sensitive = |schema: &Value| schema.get("sensitive") == Some(&Value::Bool(true));
+    match schema {
+        Value::Object(fields) => {
+            if sensitive(schema) {
+                return None;
+            }
+            for (keyword, value) in fields {
+                match value {
+                    Value::Object(properties) if keyword == "properties" => {
+                        for (name, property) in properties {
+                            if sensitive(property) {
+                                names.insert(name.clone());
+                            } else {
+                                names.append(&mut sensitive_names(property)?);
+                            }
+                        }
+                    }
+                    _ => names.append(&mut sensitive_names(value)?),
+                }
+            }
+        }
+        Value::Array(schemas) => {
+            for schema in schemas {
+                names.append(&mut sensitive_names(schema)?);
+            }
+        }
+        _ => {}
+    }
+    Some(names)
+}
+
+/// Masks the fields that have one of these names, wherever they are.
+pub fn mask_fields(names: &BTreeSet<String>, value: &Value) -> Value {
+    match value {
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(name, field)| {
+                let masked = match names.contains(name) {
+                    true => Value::String(REDACTED.to_string()),
+                    false => mask_fields(names, field),
+                };
+                (name.clone(), masked)
+            })
+            .collect(),
+        Value::Array(items) => items.iter().map(|item| mask_fields(names, item)).collect(),
+        other => other.clone(),
     }
 }
 
@@ -128,5 +183,22 @@ mod tests {
                 "cards": [{"number": REDACTED, "brand": "visa"}]
             })
         );
+        let names = sensitive_names(&schema).unwrap();
+        assert_eq!(names.iter().collect::<Vec<_>>(), ["email", "number", "ssn"]);
+        let moved = json!({"customer": {"ssn": "123"}, "list": [{"email": 1, "city": "Lyon"}]});
+        let masked = json!({
+            "customer": {"ssn": REDACTED}, "list": [{"email": REDACTED, "city": "Lyon"}]
+        });
+        assert_eq!(mask_fields(&names, &moved), masked);
+    }
+
+    #[test]
+    fn a_sensitive_value_without_a_name_cannot_be_followed() {
+        assert_eq!(sensitive_names(&json!({"sensitive": true})), None);
+        let items = json!({"properties": {"cards": {"items": {"sensitive": true}}}});
+        assert_eq!(sensitive_names(&items), None);
+        // A property can be called `sensitive`.
+        let field = json!({"properties": {"sensitive": {"type": "boolean"}}});
+        assert_eq!(sensitive_names(&field), Some(BTreeSet::new()));
     }
 }

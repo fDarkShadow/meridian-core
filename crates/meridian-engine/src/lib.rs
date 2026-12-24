@@ -16,6 +16,7 @@ mod payload;
 mod query;
 mod reconciler;
 mod replay;
+mod retention;
 mod settings;
 mod signal;
 mod transition;

@@ -41,6 +41,7 @@ permissions! {
     ExecutionRead = "execution:read",
     /// The inputs and outputs, which can hold personal data.
     PayloadRead = "payload:read",
+    PayloadErase = "payload:erase",
     ExecutionStart = "execution:start",
     ExecutionCancel = "execution:cancel",
     ExecutionKill = "execution:kill",

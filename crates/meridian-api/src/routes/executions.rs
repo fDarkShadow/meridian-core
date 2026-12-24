@@ -140,6 +140,18 @@ pub async fn payloads(
     Ok(Json(Payloads { input, output }))
 }
 
+/// `OBS-009`: answers an erasure request without waiting for the retention period.
+pub async fn erase(
+    caller: Caller,
+    State(api): State<Api>,
+    Path(id): Path<ExecutionId>,
+) -> Result<Json<Value>, ApiError> {
+    api.authorize(&caller, Permission::PayloadErase, format!("execution:{id}")).await?;
+    let principal = &caller.principal;
+    let erased = api.engine.erase(principal.tenant, id, &principal.actor).await?;
+    Ok(Json(json!({ "erased": erased })))
+}
+
 pub async fn cancel(
     caller: Caller,
     State(api): State<Api>,

@@ -6,6 +6,7 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum::http::{header, StatusCode};
 use meridian_auth::{Authenticator, Permission, Principal, Roles};
+use meridian_bus::Bus;
 use meridian_engine::{record_audit, AuditEntry, AuditResult, Engine};
 use meridian_runtime::Runtime;
 use meridian_secrets::Connections;
@@ -16,6 +17,7 @@ use crate::ApiError;
 #[derive(Clone)]
 pub struct Api {
     pub engine: Engine,
+    pub bus: Bus,
     pub authenticator: Authenticator,
     pub roles: Roles,
     pub connections: Connections,
@@ -50,6 +52,16 @@ impl Api {
     }
 }
 
+/// A browser cannot add a header to a websocket: the token then follows this protocol name.
+pub(crate) const WEBSOCKET_PROTOCOL: &str = "meridian.v1";
+
+fn bearer_token(parts: &Parts) -> Option<&str> {
+    let header = |name| parts.headers.get(name).and_then(|value| value.to_str().ok());
+    header(header::AUTHORIZATION).and_then(|value| value.strip_prefix("Bearer ")).or_else(|| {
+        header(header::SEC_WEBSOCKET_PROTOCOL)?.strip_prefix(WEBSOCKET_PROTOCOL)?.strip_prefix(", ")
+    })
+}
+
 /// The authenticated caller of a request.
 pub(crate) struct Caller {
     pub principal: Principal,
@@ -60,11 +72,7 @@ impl FromRequestParts<Api> for Caller {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, api: &Api) -> Result<Self, ApiError> {
-        let token = parts
-            .headers
-            .get(header::AUTHORIZATION)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.strip_prefix("Bearer "))
+        let token = bearer_token(parts)
             .ok_or_else(|| ApiError::new(StatusCode::UNAUTHORIZED, "a bearer token is needed"))?;
         let principal = api.authenticator.authenticate(token).await?;
         let trace_id = parts

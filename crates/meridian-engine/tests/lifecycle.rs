@@ -8,7 +8,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use meridian_engine::{Heartbeat, Outcome, Reconciler, Recorded, StopScope, SweepReport};
+use meridian_engine::{Heartbeat, Outcome, Payload, Reconciler, Recorded, StopScope, SweepReport};
 use meridian_types::ExecutionId;
 use serde_json::{json, Value};
 
@@ -298,4 +298,35 @@ async fn a_cancelled_execution_ends_even_if_its_worker_dies() {
     world.complete(&dispatch.key, Outcome::Cancelled).await;
     assert_eq!(world.runs(id).await, ["S/0/1=cancelled"]);
     assert_eq!(world.status(id).await, "cancelled");
+}
+
+/// OBS-009
+#[tokio::test]
+async fn old_data_is_purged_and_the_history_stays() {
+    let world = World::new().await;
+    let old = world.start(&single(task(json!({}))), json!({"ssn": "123"})).await;
+    world.drain(|_| fail("Down")).await;
+    let recent = world.start(&single(task(json!({}))), json!({"n": 1})).await;
+    world.drain(|_| ok(json!({"n": 2}))).await;
+    let running = world.start(&single(task(json!({}))), json!({})).await;
+    sqlx::query("ALTER TABLE executions DISABLE TRIGGER executions_touch")
+        .execute(&world.admin)
+        .await
+        .unwrap();
+    for id in [old, running] {
+        let statement =
+            "UPDATE executions SET updated_at = now() - interval '31 days' WHERE id = $1";
+        world.sql(statement, id).await;
+    }
+    let month = Duration::from_secs(30 * 24 * 3600);
+    assert_eq!(world.engine.purge_old_payloads(month).await.unwrap(), (1, 0));
+    assert_eq!(world.engine.purge_old_payloads(month).await.unwrap(), (0, 0));
+
+    let details = world.engine.execution(world.tenant, old).await.unwrap();
+    assert_eq!(details.status, "failed");
+    assert_eq!(details.error.unwrap(), json!({"error": "Down", "cause": "purged"}));
+    let (input, _) = world.engine.execution_payloads(world.tenant, old, true).await.unwrap();
+    assert_eq!(input, Payload::Missing);
+    assert_eq!(world.output(recent).await, json!({"n": 2}));
+    assert_eq!(world.engine.first_broken_audit_entry(world.tenant).await.unwrap(), None);
 }

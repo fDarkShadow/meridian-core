@@ -7,6 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use meridian_api::{router, Api};
 use meridian_auth::{AuthConfig, Authenticator, Permission, Roles};
+use meridian_bus::{Bus, BusConfig};
 use meridian_engine::{Db, Engine, EngineConfig, PayloadStore, SignalKeys};
 use meridian_runtime::Runtime;
 use meridian_secrets::{Connections, Keyring, PostgresSecrets};
@@ -51,7 +52,11 @@ impl World {
         let config = json!({"issuers": [{"issuer": idp.issuer, "audience": AUDIENCE}]});
         let config: AuthConfig = serde_json::from_value(config).unwrap();
         let secrets = PostgresSecrets::new(db.clone(), Keyring::parse(KEYRING).unwrap());
+        let nats = std::env::var("NATS_URL").unwrap();
+        let prefix = format!("test-{}", uuid::Uuid::new_v4().simple());
+        let bus = Bus::connect(&BusConfig::new(nats, prefix)).await.unwrap();
         let api = Api {
+            bus,
             triggers: Triggers::new(engine.clone(), secrets.clone()),
             engine,
             authenticator: Authenticator::new(config, roles.clone()).unwrap(),

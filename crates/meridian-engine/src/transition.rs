@@ -421,7 +421,10 @@ impl<'a> Transition<'a> {
         motif: Option<&str>,
     ) -> Result<()> {
         let resource = format!("execution:{}", self.execution.id);
-        let entry = AuditEntry { actor, action, resource, result, motif, trace_id: None };
+        // An execution is its own trace: its id is a valid trace id (`OBS-005`).
+        let trace_id = self.execution.id.0.simple().to_string();
+        let trace_id = Some(trace_id.as_str());
+        let entry = AuditEntry { actor, action, resource, result, motif, trace_id };
         audit::record(self.connection, self.execution.tenant_id, entry).await
     }
 

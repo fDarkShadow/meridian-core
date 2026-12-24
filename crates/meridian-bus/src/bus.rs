@@ -102,7 +102,7 @@ impl Bus {
             ..Config::default()
         };
         let notifications = Config {
-            name: format!("{}-notifications", self.prefix),
+            name: self.notifications_stream(),
             subjects: vec![self.subject("cancel.>"), self.subject("events.>")],
             max_age: NOTIFICATION_AGE,
             duplicate_window: DUPLICATE_WINDOW,
@@ -126,6 +126,10 @@ impl Bus {
 
     pub(crate) fn dispatch_stream(&self) -> String {
         format!("{}-dispatch", self.prefix)
+    }
+
+    pub(crate) fn notifications_stream(&self) -> String {
+        format!("{}-notifications", self.prefix)
     }
 
     pub(crate) fn schedules_stream(&self) -> String {

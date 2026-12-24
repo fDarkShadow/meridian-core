@@ -7,10 +7,13 @@ mod common;
 
 use base64::prelude::{Engine as _, BASE64_STANDARD};
 use common::*;
+use futures::StreamExt;
+use meridian_bus::Relay;
 use meridian_engine::{Dispatch, Outcome};
 use meridian_types::NodeRunKey;
 use reqwest::Method;
 use serde_json::{json, Value};
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 #[tokio::test]
 async fn a_workflow_is_deployed_run_and_approved_through_the_api() {
@@ -69,6 +72,7 @@ async fn every_route_is_closed_by_default() {
         (Method::GET, format!("/v1/executions/{id}"), None),
         (Method::GET, format!("/v1/executions/{id}/runs"), None),
         (Method::GET, format!("/v1/executions/{id}/payloads"), None),
+        (Method::DELETE, format!("/v1/executions/{id}/payloads"), None),
         (Method::POST, format!("/v1/executions/{id}/cancel"), None),
         (Method::POST, format!("/v1/executions/{id}/kill"), Some(motif)),
         (Method::POST, format!("/v1/executions/{id}/replay"), Some(json!({"scope": "full"}))),
@@ -196,6 +200,58 @@ async fn a_sensitive_field_is_masked_for_most_readers() {
     assert_eq!(body["output"]["value"]["city"], "Lyon");
     assert!(!body.to_string().contains("123"), "{body}");
     assert_eq!(world.get(&path).await["output"]["value"], output);
+}
+
+/// OBS-007
+#[tokio::test]
+async fn live_events_reach_a_websocket() {
+    let world = World::new().await;
+    let workflow = world.deploy("w", waiting()).await;
+    let execution = world.start(&workflow, json!({})).await;
+    let connect = async |tenant, role: &str| {
+        let token = world.token(tenant, role);
+        let url = format!("{}/v1/executions/{execution}/events", world.url.replace("http", "ws"));
+        let mut request = url.into_client_request().unwrap();
+        let protocol = format!("meridian.v1, {token}").parse().unwrap();
+        request.headers_mut().insert("sec-websocket-protocol", protocol);
+        tokio_tungstenite::connect_async(request).await
+    };
+    assert!(connect(world.tenant, "unmapped").await.is_err());
+    assert!(connect(world.other, "admin").await.is_err());
+
+    let (mut socket, _) = connect(world.tenant, "viewer").await.unwrap();
+    let mut next = async || loop {
+        let message = socket.next().await.unwrap().unwrap();
+        if let Ok(text) = message.to_text() {
+            if !text.is_empty() {
+                return serde_json::from_str::<Value>(text).unwrap();
+            }
+        }
+    };
+    assert_eq!(next().await, json!({"type": "ready"}));
+    let kill = format!("/v1/executions/{execution}/kill");
+    world.ask(Method::POST, &kill, json!({"motif": "test"})).await;
+    let relay = Relay::new(world.api.engine.db().clone(), world.api.bus.clone());
+    relay.publish_pending().await.unwrap();
+    while next().await["event"] != "execution.killed" {}
+}
+
+/// OBS-009
+#[tokio::test]
+async fn the_data_of_an_execution_is_erased_on_request() {
+    let world = World::new().await;
+    let workflow = world.deploy("w", waiting()).await;
+    let execution = world.start(&workflow, json!({"ssn": "123"})).await;
+    let path = format!("/v1/executions/{execution}/payloads");
+    assert_eq!(world.ask(Method::DELETE, &path, json!(null)).await.0, 409, "it runs");
+    let kill = format!("/v1/executions/{execution}/kill");
+    world.ask(Method::POST, &kill, json!({"motif": "test"})).await;
+    let (status, body) = world.ask(Method::DELETE, &path, json!(null)).await;
+    assert_eq!((status, body), (200, json!({"erased": true})));
+    let missing = json!({"state": "missing"});
+    assert_eq!(world.get(&path).await, json!({"input": missing, "output": missing}));
+    let audit = world.get("/v1/audit").await;
+    assert!(audit.as_array().unwrap().iter().any(|e| e["action"] == "execution:erase"));
 }
 
 /// LIFE-026

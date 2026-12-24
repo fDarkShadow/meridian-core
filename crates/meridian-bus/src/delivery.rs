@@ -7,7 +7,8 @@ use std::time::Duration;
 use async_nats::jetstream::consumer::{pull, AckPolicy};
 use async_nats::jetstream::{self, AckKind};
 use futures::StreamExt;
-use meridian_engine::{Dispatch, Message, ScheduleWindow};
+use meridian_engine::{Dispatch, Event, Message, ScheduleWindow};
+use time::OffsetDateTime;
 use tracing::warn;
 
 use crate::{Bus, BusError, Result};
@@ -30,7 +31,8 @@ impl Bus {
             Message::Dispatch(dispatch) => Some(dispatch),
             _ => None,
         };
-        self.queue(self.dispatch_stream(), "workers", ack_wait, max_in_flight, pick).await
+        let stream = (self.dispatch_stream(), self.subject("dispatch.>"));
+        self.queue(stream, "workers", ack_wait, max_in_flight, pick).await
     }
 
     /// The windows of the schedules that are due.
@@ -39,12 +41,23 @@ impl Bus {
             Message::Schedule(window) => Some(window),
             _ => None,
         };
-        self.queue(self.schedules_stream(), "triggers", ack_wait, 100, pick).await
+        let stream = (self.schedules_stream(), self.subject("schedules.>"));
+        self.queue(stream, "triggers", ack_wait, 100, pick).await
+    }
+
+    /// Every event, for one named reader that finds where it stopped (`OBS-006`).
+    pub async fn event_log(&self, reader: &str, ack_wait: Duration) -> Result<Queue<Event>> {
+        let pick = |message| match message {
+            Message::Event(event) => Some(event),
+            _ => None,
+        };
+        let stream = (self.notifications_stream(), self.subject("events.>"));
+        self.queue(stream, reader, ack_wait, 100, pick).await
     }
 
     async fn queue<T>(
         &self,
-        stream: String,
+        (stream, subjects): (String, String),
         name: &str,
         ack_wait: Duration,
         max_in_flight: usize,
@@ -54,6 +67,7 @@ impl Bus {
             durable_name: Some(name.into()),
             ack_policy: AckPolicy::Explicit,
             ack_wait,
+            filter_subject: subjects,
             // The number of deliveries is not a limit on retries: Postgres counts those.
             max_deliver: -1,
             max_ack_pending: -1,
@@ -97,6 +111,11 @@ pub struct Delivery<T> {
 }
 
 impl<T> Delivery<T> {
+    /// When the bus received the message.
+    pub fn published(&self) -> OffsetDateTime {
+        self.message.info().map_or_else(|_| OffsetDateTime::now_utc(), |info| info.published)
+    }
+
     pub async fn ack(&self) -> Result<()> {
         self.message.ack().await.map_err(BusError::nats)
     }
