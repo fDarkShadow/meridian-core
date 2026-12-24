@@ -13,7 +13,11 @@ targets = []
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+    # chrono is unmaintained, without a known vulnerability. object_store exposes it in its API and
+    # has no release without it. Our own code uses `time`.
+    { id = "RUSTSEC-2026-0543", reason = "only through object_store" },
+]
 
 [licenses]
 version = 2
@@ -29,6 +33,8 @@ allow = [
     "Unicode-3.0",
     "Zlib",
     "CC0-1.0",
+    # The Mozilla root certificates, as data.
+    "CDLA-Permissive-2.0",
 ]
 # Anything not explicitly allowed (including GPL/AGPL/LGPL/SSPL-style copyleft) fails CI.
 confidence-threshold = 0.8

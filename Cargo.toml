@@ -15,16 +15,33 @@ repository = "https://github.com/fDarkShadow/meridian-core"
 publish = false
 
 [workspace.dependencies]
+meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
+meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
+meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
+meridian-types = { path = "crates/meridian-types", version = "0.0.0" }
 
 cel = { version = "0.16", default-features = false, features = ["json", "regex"] }
+futures = "0.3"
 hex = "0.4"
 jsonschema = { version = "0.67", default-features = false }
+object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }
 saphyr-parser = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+sqlx = { version = "0.9", default-features = false, features = [
+    "json",
+    "postgres",
+    "runtime-tokio",
+    "time",
+    "tls-rustls-aws-lc-rs",
+    "uuid",
+] }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting", "parsing", "serde-well-known"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["serde", "v4", "v7"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"
