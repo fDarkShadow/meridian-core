@@ -161,6 +161,8 @@ jobs:
       - run: cargo-deny --manifest-path nodes/Cargo.toml --config deny.toml check
       - name: BSL header in every source file (LIC-009)
         run: scripts/license-headers.sh
+      - name: Every requirement has a state
+        run: scripts/check-traceability.py
 
   cla:
     name: CLA (LIC-005)
