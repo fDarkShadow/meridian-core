@@ -166,7 +166,7 @@ fn default_task_timeout() -> u32 {
 }
 
 /// `DAT-013`: logical identity and version, pinned to a content hash at compile time.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "PascalCase", deny_unknown_fields)]
 pub struct Resource {
     pub name: String,

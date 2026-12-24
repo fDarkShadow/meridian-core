@@ -8,7 +8,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use meridian_engine::{Outcome, Reconciler, Recorded, StopScope, SweepReport};
+use meridian_engine::{Heartbeat, Outcome, Reconciler, Recorded, StopScope, SweepReport};
 use meridian_types::ExecutionId;
 use serde_json::{json, Value};
 
@@ -49,7 +49,8 @@ async fn an_expired_lease_is_reclaimed_once() {
 
     // The first worker was only slow. Its result comes too late.
     assert_eq!(world.complete(&first.key, ok(json!("late"))).await, Recorded::Stale);
-    assert!(!world.engine.heartbeat(world.tenant, &first.key, WORKER).await.unwrap());
+    let beat = world.engine.heartbeat(world.tenant, &first.key, WORKER).await.unwrap();
+    assert_eq!(beat, Heartbeat::Lost);
     let again = world.claim(&second[0]).await;
     assert_eq!(again.idempotency_key, lost.idempotency_key);
     world.complete(&second[0].key, ok(json!("done"))).await;
@@ -64,8 +65,9 @@ async fn a_heartbeat_keeps_the_lease() {
     let dispatch = world.dispatches().await.remove(0);
     world.claim(&dispatch).await;
     world.sql(EXPIRE_LEASES, id).await;
-    assert!(world.engine.heartbeat(world.tenant, &dispatch.key, WORKER).await.unwrap());
-    assert!(!world.engine.heartbeat(world.tenant, &dispatch.key, "thief").await.unwrap());
+    let beat = async |worker| world.engine.heartbeat(world.tenant, &dispatch.key, worker).await;
+    assert_eq!(beat(WORKER).await.unwrap(), Heartbeat::Held);
+    assert_eq!(beat("thief").await.unwrap(), Heartbeat::Lost);
     assert_eq!(reconciler(&world).sweep().await.unwrap(), SweepReport::default());
 }
 
@@ -265,6 +267,8 @@ async fn a_cancellation_lets_the_running_node_finish() {
     world.claim(&dispatch).await;
     assert!(world.engine.cancel(world.tenant, id, &world.actor).await.unwrap());
     assert_eq!(world.status(id).await, "running");
+    let beat = world.engine.heartbeat(world.tenant, &dispatch.key, WORKER).await.unwrap();
+    assert_eq!(beat, Heartbeat::Cancelled);
     world.complete(&dispatch.key, ok(json!("kept"))).await;
     assert_eq!(world.status(id).await, "cancelled");
     assert_eq!(world.runs(id).await, ["A/0/1=done"], "B never starts");

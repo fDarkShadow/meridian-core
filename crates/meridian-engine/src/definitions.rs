@@ -4,7 +4,10 @@
 
 use std::collections::HashMap;
 
-use meridian_ir::{CompileError, CompiledIr, Draft, Format, Macros, NodeType, PayloadSchema};
+use meridian_ir::{
+    content_hash, CompileError, CompiledIr, Draft, Format, Macros, NodeType, PayloadSchema,
+    Resource,
+};
 use meridian_types::{Actor, TenantId, WorkflowId};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -28,6 +31,14 @@ pub struct NewModule<'a> {
     pub object_ref: &'a str,
     pub size_bytes: i64,
     pub manifest: &'a Value,
+}
+
+/// A registered node type, as a worker needs it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModuleRecord {
+    pub hash: String,
+    pub object_ref: String,
+    pub manifest: Value,
 }
 
 impl From<CompileError> for EngineError {
@@ -128,6 +139,42 @@ impl Engine {
         point_to(&mut tx, tenant, workflow, version, "workflow:rollback", actor).await?;
         tx.commit().await?;
         Ok(())
+    }
+
+    /// Stores the content of a node type, then registers it.
+    pub async fn publish_module(
+        &self,
+        tenant: TenantId,
+        (name, version): (&str, &str),
+        wasm: Vec<u8>,
+        manifest: &Value,
+        actor: &Actor,
+    ) -> Result<String> {
+        let hash = content_hash(&wasm);
+        let object_ref = format!("obj:modules/{tenant}/{hash}");
+        let size_bytes = i64::try_from(wasm.len()).unwrap_or(i64::MAX);
+        self.payloads.put_module(&object_ref, wasm).await?;
+        let module =
+            NewModule { name, version, hash: &hash, object_ref: &object_ref, size_bytes, manifest };
+        self.register_module(tenant, module, actor).await?;
+        Ok(hash)
+    }
+
+    pub async fn module(&self, tenant: TenantId, resource: &Resource) -> Result<ModuleRecord> {
+        let mut tx = self.db.tenant(tenant).await?;
+        let row: Option<(String, String, Value)> = sqlx::query_as(
+            "SELECT hash::text, object_ref::text, manifest FROM wasm_modules
+             WHERE name = $1 AND version = $2 AND hash = $3",
+        )
+        .bind(&resource.name)
+        .bind(&resource.version)
+        .bind(&resource.hash)
+        .fetch_optional(&mut *tx)
+        .await?;
+        row.map(|(hash, object_ref, manifest)| ModuleRecord { hash, object_ref, manifest })
+            .ok_or_else(|| {
+                EngineError::NotFound(format!("node type {}@{}", resource.name, resource.version))
+            })
     }
 
     /// `EXE-006`: a node type without an output schema is refused.

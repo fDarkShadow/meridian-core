@@ -1751,6 +1751,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-worker"
+version = "0.0.0"
+dependencies = [
+ "futures",
+ "meridian-bus",
+ "meridian-engine",
+ "meridian-ir",
+ "meridian-runtime",
+ "meridian-testkit",
+ "meridian-types",
+ "object_store",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "micromap"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

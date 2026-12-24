@@ -12,7 +12,7 @@ use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt};
 use serde_json::Value;
 
-use crate::{EngineError, Result};
+use crate::{EngineError, ModuleRecord, Result};
 
 const PARALLEL_REQUESTS: usize = 32;
 
@@ -54,6 +54,21 @@ impl PayloadStore {
     pub async fn get(&self, reference: &PayloadRef) -> Result<Value> {
         let bytes = self.0.get(&reference.path()).await?.bytes().await?;
         Ok(serde_json::from_slice(&bytes)?)
+    }
+
+    pub(crate) async fn put_module(&self, reference: &str, wasm: Vec<u8>) -> Result<()> {
+        self.0.put(&PayloadRef(reference.into()).path(), wasm.into()).await?;
+        Ok(())
+    }
+
+    /// `DAT-013`: the content is checked against the hash that the IR pins.
+    pub async fn module(&self, record: &ModuleRecord) -> Result<Vec<u8>> {
+        let path = PayloadRef(record.object_ref.clone()).path();
+        let wasm = self.0.get(&path).await?.bytes().await?;
+        if content_hash(&wasm) != record.hash {
+            return Err(EngineError::Corrupt(format!("module {} has other content", record.hash)));
+        }
+        Ok(wasm.into())
     }
 
     pub async fn purge(&self, tenant: TenantId, execution: ExecutionId) -> Result<()> {
