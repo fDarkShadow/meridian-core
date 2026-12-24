@@ -103,6 +103,12 @@
           "type": "integer",
           "nullable": true,
           "comment": "DET-008: longest life of an execution."
+        },
+        {
+          "name": "frozen_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "INFRA-014: nothing starts and nothing changes for this tenant until the platform unfreezes it."
         }
       ],
       "indexes": [
@@ -479,6 +485,12 @@
             "version"
           ]
         }
+      ],
+      "triggers": [
+        {
+          "name": "workflows_frozen",
+          "def": "CREATE TRIGGER workflows_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.workflows FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
+        }
       ]
     },
     {
@@ -640,6 +652,12 @@
             "workflow_id",
             "version"
           ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "workflow_versions_frozen",
+          "def": "CREATE TRIGGER workflow_versions_frozen BEFORE INSERT ON public.workflow_versions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -836,6 +854,12 @@
             "name",
             "version"
           ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "wasm_modules_frozen",
+          "def": "CREATE TRIGGER wasm_modules_frozen BEFORE INSERT ON public.wasm_modules FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -1180,6 +1204,10 @@
         {
           "name": "executions_touch",
           "def": "CREATE TRIGGER executions_touch BEFORE UPDATE ON public.executions FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        },
+        {
+          "name": "executions_frozen",
+          "def": "CREATE TRIGGER executions_frozen BEFORE INSERT ON public.executions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -2218,6 +2246,10 @@
         {
           "name": "connections_touch",
           "def": "CREATE TRIGGER connections_touch BEFORE UPDATE ON public.connections FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        },
+        {
+          "name": "connections_frozen",
+          "def": "CREATE TRIGGER connections_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.connections FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -3002,6 +3034,10 @@
         {
           "name": "secrets_touch",
           "def": "CREATE TRIGGER secrets_touch BEFORE UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        },
+        {
+          "name": "secrets_frozen",
+          "def": "CREATE TRIGGER secrets_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -3093,6 +3129,12 @@
             "role",
             "permission"
           ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "role_permissions_frozen",
+          "def": "CREATE TRIGGER role_permissions_frozen BEFORE INSERT OR DELETE ON public.role_permissions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -3367,6 +3409,10 @@
         {
           "name": "triggers_touch",
           "def": "CREATE TRIGGER triggers_touch BEFORE UPDATE ON public.triggers FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        },
+        {
+          "name": "triggers_frozen",
+          "def": "CREATE TRIGGER triggers_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.triggers FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -3644,6 +3690,12 @@
             "tenant_id",
             "id"
           ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trigger_events_frozen",
+          "def": "CREATE TRIGGER trigger_events_frozen BEFORE INSERT ON public.trigger_events FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen()"
         }
       ]
     },
@@ -4555,6 +4607,12 @@
     {
       "name": "public.audit_first_broken_seq",
       "return_type": "int8",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.refuse_when_frozen",
+      "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"
     }

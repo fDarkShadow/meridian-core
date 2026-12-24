@@ -26,7 +26,12 @@ check() {
 }
 
 check infra/argocd/root.yaml infra/argocd/apps
-for dir in infra/platform/gateway infra/platform/identity infra/shared; do
+example=infra/tenants/validate-$$
+created+=("$example")
+infra/scripts/new-tenant.sh "${example##*/}" > /dev/null
+
+for dir in infra/platform/gateway infra/platform/identity infra/shared infra/tenants/*/; do
+  dir=${dir%/}
   echo "$dir"
   if [ -e "$dir/secrets.yaml" ] && [ ! -e "$dir/secrets.enc.yaml" ]; then
     kind=engine

@@ -41,6 +41,12 @@ DAT-013: node type registry, (name, version) -> hash. The blob lives in the obje
 | wasm_modules_pkey | CREATE UNIQUE INDEX wasm_modules_pkey ON public.wasm_modules USING btree (tenant_id, name, version) |
 | wasm_modules_hash | CREATE INDEX wasm_modules_hash ON public.wasm_modules USING btree (tenant_id, hash) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| wasm_modules_frozen | CREATE TRIGGER wasm_modules_frozen BEFORE INSERT ON public.wasm_modules FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
+
 ## Relations
 
 ![er](public.wasm_modules.svg)

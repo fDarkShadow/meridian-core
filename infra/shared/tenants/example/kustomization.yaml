@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# A tenant of the shared engine: copy this directory and change these three lines.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+nameSuffix: -example
+configMapGenerator:
+  - name: tenant
+    literals: [ID=0198f000-0000-7000-8000-000000000001, NAME=example, PLAN=free]
+components:
+  - ../../../components/create-tenant

@@ -2032,6 +2032,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "clap",
+ "futures",
  "meridian-api",
  "meridian-auth",
  "meridian-bus",

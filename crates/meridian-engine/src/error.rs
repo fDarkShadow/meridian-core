@@ -18,8 +18,11 @@ pub enum EngineError {
     /// `DET-008`
     #[error("limit reached: {0}")]
     LimitReached(String),
+    /// `INFRA-014`: the platform moves this tenant.
+    #[error("the tenant is frozen: try again later")]
+    Frozen,
     #[error("database error: {0}")]
-    Database(#[from] sqlx::Error),
+    Database(#[source] sqlx::Error),
     #[error("object store error: {0}")]
     ObjectStore(#[from] object_store::Error),
     /// The stored state contradicts itself. Never expected.
@@ -30,6 +33,16 @@ pub enum EngineError {
 impl EngineError {
     pub(crate) fn unknown_node(node: &NodePath) -> Self {
         Self::Corrupt(format!("node `{node}` is not in the pinned IR"))
+    }
+}
+
+impl From<sqlx::Error> for EngineError {
+    fn from(e: sqlx::Error) -> Self {
+        match e.as_database_error().and_then(|e| e.code()).as_deref() {
+            // Raised by the function refuse_when_frozen().
+            Some("MF001") => Self::Frozen,
+            _ => Self::Database(e),
+        }
     }
 }
 

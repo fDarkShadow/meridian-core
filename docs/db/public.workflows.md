@@ -30,6 +30,12 @@
 | workflows_pkey | CREATE UNIQUE INDEX workflows_pkey ON public.workflows USING btree (tenant_id, id) |
 | workflows_tenant_id_name_key | CREATE UNIQUE INDEX workflows_tenant_id_name_key ON public.workflows USING btree (tenant_id, name) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| workflows_frozen | CREATE TRIGGER workflows_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.workflows FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
+
 ## Relations
 
 ![er](public.workflows.svg)

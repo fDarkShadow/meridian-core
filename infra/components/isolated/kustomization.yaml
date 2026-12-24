@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-010, MCP-002: what an engine needs on top when it serves one tenant.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - mcp.yaml
+  - quota.yaml
+patches:
+  - target: { kind: ListenerSet, name: public }
+    patch: |
+      - op: add
+        path: /spec/listeners/-
+        value:
+          name: mcp
+          hostname: mcp.invalid
+          port: 443
+          protocol: HTTPS
+          tls: { certificateRefs: [{ name: mcp-tls }] }

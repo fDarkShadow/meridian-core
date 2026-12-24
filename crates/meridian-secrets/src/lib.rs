@@ -14,7 +14,7 @@ mod scan;
 pub use connection::{Auth, Connection, Connections, EgressScope, NewConnection};
 pub use crypto::generate_key;
 pub use keyring::Keyring;
-pub use provider::{PostgresSecrets, SecretProvider, SecretRef};
+pub use provider::{PostgresSecrets, SecretProvider, SecretRef, WrappedKey};
 pub use scan::{contains_secret, mask_secrets};
 
 use meridian_engine::EngineError;

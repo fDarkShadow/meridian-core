@@ -66,6 +66,37 @@ fn secret_context(tenant: TenantId, id: Uuid, key_version: i32) -> String {
     format!("meridian/secret/1\n{tenant}\n{id}\n{key_version}")
 }
 
+fn unwrap_key(
+    keyring: &Keyring,
+    tenant: TenantId,
+    version: i32,
+    kek_id: &str,
+    wrapped: &[u8],
+) -> Result<Secret<Vec<u8>>> {
+    let kek = keyring.get(kek_id).ok_or_else(|| {
+        SecretError::Invalid(format!("the keyring has no key-encryption key `{kek_id}`"))
+    })?;
+    crypto::open(kek, &key_context(tenant, version, kek_id), wrapped)
+}
+
+/// The key of a tenant, as stored in `tenant_keys`.
+#[derive(Clone, Debug)]
+pub struct WrappedKey {
+    pub version: i32,
+    pub kek_id: String,
+    pub wrapped: Vec<u8>,
+}
+
+impl WrappedKey {
+    /// Wraps the key again, for a platform that has another keyring.
+    pub fn rewrap(&self, tenant: TenantId, from: &Keyring, to: &Keyring) -> Result<Self> {
+        let key = unwrap_key(from, tenant, self.version, &self.kek_id, &self.wrapped)?;
+        let (kek_id, kek) = to.newest();
+        let wrapped = crypto::seal(kek, &key_context(tenant, self.version, kek_id), &key)?;
+        Ok(Self { version: self.version, kek_id: kek_id.into(), wrapped })
+    }
+}
+
 impl PostgresSecrets {
     pub fn new(db: Db, keyring: Keyring) -> Self {
         Self { db, keyring: Arc::new(keyring) }
@@ -78,10 +109,7 @@ impl PostgresSecrets {
         kek_id: &str,
         wrapped: &[u8],
     ) -> Result<Secret<Vec<u8>>> {
-        let kek = self.keyring.get(kek_id).ok_or_else(|| {
-            SecretError::Invalid(format!("the keyring has no key-encryption key `{kek_id}`"))
-        })?;
-        crypto::open(kek, &key_context(tenant, version, kek_id), wrapped)
+        unwrap_key(&self.keyring, tenant, version, kek_id, wrapped)
     }
 
     /// The newest key of the tenant, created on first use.
@@ -127,7 +155,7 @@ impl PostgresSecrets {
     /// Wraps the keys of every tenant with the newest key-encryption key. No secret is encrypted
     /// again, and the old key can leave the keyring afterwards. Returns how many keys changed.
     pub async fn rotate_key_encryption_key(&self) -> Result<u64> {
-        let (newest_id, newest) = self.keyring.newest();
+        let (newest_id, _) = self.keyring.newest();
         let mut tx = self.db.system().await?;
         let stale: Vec<(Uuid, i32)> =
             sqlx::query_as("SELECT tenant_id, version FROM tenant_keys WHERE kek_id <> $1")
@@ -145,14 +173,14 @@ impl PostgresSecrets {
             .bind(version)
             .fetch_one(&mut *tx)
             .await?;
-            let key = self.unwrap_key(tenant, version, &kek_id, &wrapped)?;
-            let wrapped = crypto::seal(newest, &key_context(tenant, version, newest_id), &key)?;
+            let old = WrappedKey { version, kek_id, wrapped };
+            let new = old.rewrap(tenant, &self.keyring, &self.keyring)?;
             rotated += sqlx::query(
                 "UPDATE tenant_keys SET kek_id = $2, wrapped_key = $3 WHERE version = $1",
             )
             .bind(version)
-            .bind(newest_id)
-            .bind(wrapped)
+            .bind(new.kek_id)
+            .bind(new.wrapped)
             .execute(&mut *tx)
             .await?
             .rows_affected();

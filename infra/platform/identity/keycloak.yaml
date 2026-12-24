@@ -34,6 +34,11 @@ metadata:
   name: offsite
 spec:
   retentionPolicy: 30d
+  # INFRA-006: without this, the sidecar would take the Guaranteed class away from Postgres.
+  instanceSidecarConfiguration:
+    resources:
+      requests: { cpu: 100m, memory: 256Mi }
+      limits: { cpu: 100m, memory: 256Mi }
   configuration:
     destinationPath: s3://meridian-backups/identity
     endpointURL: https://s3.fr-par.scw.cloud

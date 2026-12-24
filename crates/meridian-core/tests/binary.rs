@@ -16,7 +16,7 @@ use axum::http::HeaderMap;
 use axum::{Json, Router};
 use base64::prelude::{Engine as _, BASE64_STANDARD};
 use meridian_testkit::{node, IdentityProvider, TestDb, AUDIENCE};
-use reqwest::Method;
+use reqwest::{Method, StatusCode};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
@@ -55,14 +55,21 @@ struct World {
     client: reqwest::Client,
 }
 
-async fn login(test: &TestDb, creates_tenants: bool) -> reqwest::Url {
+async fn login(test: &TestDb, owns_the_schema: bool) -> reqwest::Url {
     let name = format!("login_{}", Uuid::new_v4().simple());
     let run = async |sql: String| {
         sqlx::raw_sql(sqlx::AssertSqlSafe(sql)).execute(&test.admin).await.unwrap();
     };
     run(format!("CREATE ROLE {name} LOGIN PASSWORD 'login' IN ROLE meridian_app")).await;
-    if creates_tenants {
-        run(format!("GRANT SELECT, INSERT, UPDATE ON tenants TO {name}")).await;
+    if owns_the_schema {
+        run(format!(
+            "DO $$ DECLARE t regclass; BEGIN
+               FOR t IN SELECT oid FROM pg_class
+                        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
+               LOOP EXECUTE format('ALTER TABLE %s OWNER TO {name}', t); END LOOP;
+             END $$"
+        ))
+        .await;
     } else {
         run(format!("GRANT meridian_system TO {name}")).await;
     }
@@ -104,7 +111,12 @@ impl World {
                 {"name": "file", "to": {"type": "file", "path": directory.join("audit.jsonl")}},
             ],
         });
-        file("owner", owner.as_str());
+        let place = json!({
+            "owner_database_url_file": file("owner", owner.as_str()),
+            "objects": config["objects"],
+            "keyring_file": config["keyring_file"],
+        });
+        file("place.json", &place.to_string());
         let mut world = Self {
             directory,
             url: String::new(),
@@ -135,6 +147,22 @@ impl World {
         assert_eq!(String::from_utf8(created.stdout).unwrap().trim(), self.tenant.to_string());
     }
 
+    fn run(&self, command: &str, arguments: &[&str]) -> Result<String, String> {
+        let tenant = self.tenant.to_string();
+        let ended = Command::new(BINARY)
+            .args([command, "--tenant", &tenant])
+            .args(arguments)
+            .current_dir(&self.directory)
+            .output()
+            .unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        if ended.status.success() {
+            Ok(text(ended.stdout))
+        } else {
+            Err(text(ended.stderr))
+        }
+    }
+
     fn start(&self, config: &str, roles: &str) -> Process {
         let logs = std::fs::OpenOptions::new()
             .create(true)
@@ -152,6 +180,12 @@ impl World {
     }
 
     async fn ask(&self, method: Method, path: &str, body: Value) -> Value {
+        let (status, body) = self.try_ask(method, path, body).await;
+        assert!(status.is_success(), "{path}: {body}");
+        body
+    }
+
+    async fn try_ask(&self, method: Method, path: &str, body: Value) -> (StatusCode, Value) {
         let claims = json!({"sub": "flo", "tenant_id": self.tenant, "roles": ["admin"]});
         let request = self.client.request(method, format!("{}{path}", self.url));
         let request = request.bearer_auth(self.idp.token(&claims));
@@ -159,8 +193,45 @@ impl World {
         let response = request.send().await.unwrap();
         let status = response.status();
         let body = response.bytes().await.unwrap();
-        assert!(status.is_success(), "{path}: {}", String::from_utf8_lossy(&body));
-        serde_json::from_slice(&body).unwrap_or_default()
+        (status, serde_json::from_slice(&body).unwrap_or_default())
+    }
+
+    /// A workflow that calls the provider for each item. Returns the path of its executions.
+    async fn deploy(&self, provider: &str) -> String {
+        let manifest: Value =
+            serde_json::from_str(include_str!("../../../nodes/http-request/manifest.json"))
+                .unwrap();
+        let component = BASE64_STANDARD.encode(node("http-request"));
+        let module = json!({"manifest": manifest, "component": component});
+        self.ask(Method::PUT, "/v1/node-types/http-request/1.0.0", module).await;
+        let host = provider.strip_prefix("http://").unwrap();
+        let connection =
+            json!({"auth": {"type": "bearer"}, "egress_scope": [host], "secret": SECRET});
+        self.ask(Method::PUT, "/v1/connections/provider", connection).await;
+        let definition = json!({"StartAt": "Each", "States": {"Each": {
+            "Type": "Map", "Items": "input.items", "End": true,
+            "ItemProcessor": {"StartAt": "Call", "States": {"Call": {
+                "Type": "Task", "Resource": "http-request@1.0.0", "Connection": "provider",
+                "Parameters": {
+                    "method": "POST", "url": provider, "body": {"item.$": "input"}
+                },
+                "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 1, "MaxAttempts": 3}],
+                "End": true
+            }}}
+        }}});
+        let workflow = self.ask(Method::PUT, "/v1/workflows/w", definition).await;
+        format!("/v1/workflows/{}/executions", workflow["id"].as_str().unwrap())
+    }
+
+    async fn end_of(&self, execution: &str) -> Value {
+        for _ in 0..600 {
+            let status = self.ask(Method::GET, execution, json!(null)).await["status"].clone();
+            if status != "running" {
+                return status;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("still running: {}", self.story());
     }
 
     async fn ready(&self) {
@@ -216,6 +287,16 @@ async fn provider(received: Received) -> String {
     url
 }
 
+async fn hangs(received: &Received) {
+    for _ in 0..600 {
+        if received.lock().unwrap().iter().any(|(item, ..)| *item == 2) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the provider was not called");
+}
+
 /// INV-003, INV-004, INV-005, INV-007, INV-008
 #[tokio::test]
 async fn an_execution_survives_the_death_of_every_process() {
@@ -229,38 +310,11 @@ async fn an_execution_survives_the_death_of_every_process() {
     let mut worker = world.start("worker.json", "worker");
     world.ready().await;
 
-    let manifest: Value =
-        serde_json::from_str(include_str!("../../../nodes/http-request/manifest.json")).unwrap();
-    let component = BASE64_STANDARD.encode(node("http-request"));
-    let module = json!({"manifest": manifest, "component": component});
-    world.ask(Method::PUT, "/v1/node-types/http-request/1.0.0", module).await;
-    let host = provider.strip_prefix("http://").unwrap();
-    let connection = json!({"auth": {"type": "bearer"}, "egress_scope": [host], "secret": SECRET});
-    world.ask(Method::PUT, "/v1/connections/provider", connection).await;
-    let definition = json!({"StartAt": "Each", "States": {"Each": {
-        "Type": "Map", "Items": "input.items", "End": true,
-        "ItemProcessor": {"StartAt": "Call", "States": {"Call": {
-            "Type": "Task", "Resource": "http-request@1.0.0", "Connection": "provider",
-            "Parameters": {
-                "method": "POST", "url": provider, "body": {"item.$": "input"}
-            },
-            "Retry": [{"ErrorEquals": ["States.ALL"], "IntervalSeconds": 1, "MaxAttempts": 3}],
-            "End": true
-        }}}
-    }}});
-    let workflow = world.ask(Method::PUT, "/v1/workflows/w", definition).await;
-    let path = format!("/v1/workflows/{}/executions", workflow["id"].as_str().unwrap());
+    let path = world.deploy(&provider).await;
     let execution = world.ask(Method::POST, &path, json!({"input": {"items": [1, 2, 3]}})).await;
     let execution = format!("/v1/executions/{}", execution["id"].as_str().unwrap());
 
-    let hanging = || received.lock().unwrap().iter().any(|(item, ..)| *item == 2);
-    for _ in 0..600 {
-        if hanging() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
-    assert!(hanging(), "{}", world.story());
+    hangs(&received).await;
     worker.0.kill().unwrap();
     api.0.kill().unwrap();
     api.0.wait().unwrap();
@@ -268,14 +322,7 @@ async fn an_execution_survives_the_death_of_every_process() {
     let mut worker = world.start("worker.json", "worker");
     world.ready().await;
 
-    let mut status = json!(null);
-    for _ in 0..600 {
-        status = world.ask(Method::GET, &execution, json!(null)).await["status"].clone();
-        if status != "running" {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
+    let status = world.end_of(&execution).await;
     assert_eq!(status, "done", "{}", world.story());
     let output = world.ask(Method::GET, &format!("{execution}/payloads"), json!(null)).await;
     let done: Vec<_> = output["output"]["value"].as_array().unwrap().iter().collect();
@@ -298,4 +345,71 @@ async fn an_execution_survives_the_death_of_every_process() {
         assert!(!text.contains(SECRET) && !text.contains(":login@"));
     }
     std::fs::remove_dir_all(&world.directory).unwrap();
+}
+
+/// INFRA-014
+#[tokio::test]
+async fn a_frozen_tenant_moves_to_another_engine() {
+    let (here, mut there) = (World::new().await, World::new().await);
+    there.tenant = here.tenant;
+    here.create_tenant();
+    let received = Received::default();
+    let provider = provider(Arc::clone(&received)).await;
+    let _here = here.start("api.json", "api,relay,worker");
+    here.ready().await;
+    let path = here.deploy(&provider).await;
+    let running = here.ask(Method::POST, &path, json!({"input": {"items": [1, 2]}})).await;
+    let running = format!("/v1/executions/{}", running["id"].as_str().unwrap());
+    hangs(&received).await;
+
+    let place = |world: &World| world.directory.join("place.json").display().to_string();
+    let (from, to) = (place(&here), place(&there));
+    let refused = here.run("move-tenant", &["--from", &from, "--to", &to]).unwrap_err();
+    assert!(refused.contains("freeze the tenant first"), "{refused}");
+    here.run("freeze-tenant", &["--at", &from, "--motif", "moves to its own engine"]).unwrap();
+    assert_eq!(here.end_of(&running).await, "killed");
+    let start = json!({"input": {"items": [3]}});
+    let (status, _) = here.try_ask(Method::POST, &path, start.clone()).await;
+    assert_eq!(status, StatusCode::LOCKED);
+    let secret = json!({"auth": {"type": "bearer"}, "egress_scope": ["a.example"], "secret": "b"});
+    let (status, _) = here.try_ask(Method::PUT, "/v1/connections/provider", secret).await;
+    assert_eq!(status, StatusCode::LOCKED);
+
+    let copied = here.run("move-tenant", &["--from", &from, "--to", &to]).unwrap();
+    assert!(copied.contains(" objects"), "{copied}");
+    let refused = here.run("move-tenant", &["--from", &from, "--to", &to]).unwrap_err();
+    assert!(refused.contains("already exists"), "{refused}");
+
+    let _there = there.start("api.json", "api,relay,worker");
+    there.ready().await;
+    let (status, _) = there.try_ask(Method::POST, &path, start.clone()).await;
+    assert_eq!(status, StatusCode::LOCKED, "nothing runs at both places");
+    there.run("unfreeze-tenant", &["--at", &to]).unwrap();
+    assert_eq!(there.end_of(&running).await, "killed");
+    let input = there.ask(Method::GET, &format!("{running}/payloads"), json!(null)).await;
+    assert_eq!(input["input"]["value"], json!({"items": [1, 2]}));
+    let execution = there.ask(Method::POST, &path, start).await;
+    let execution = format!("/v1/executions/{}", execution["id"].as_str().unwrap());
+    assert_eq!(there.end_of(&execution).await, "done", "{}", there.story());
+    let (_, _, credential) = received.lock().unwrap().last().unwrap().clone();
+    assert_eq!(credential, format!("Bearer {SECRET}"), "another keyring, the same secret");
+    for world in [here, there] {
+        std::fs::remove_dir_all(&world.directory).unwrap();
+    }
+}
+
+/// INFRA-014
+#[tokio::test]
+async fn a_move_forgets_no_table() {
+    let test = TestDb::new().await;
+    let mut tables: Vec<String> = sqlx::query_scalar(
+        "SELECT table_name::text FROM information_schema.columns
+         WHERE table_schema = 'public' AND column_name = 'tenant_id' AND table_name <> 'outbox'",
+    )
+    .fetch_all(&test.admin)
+    .await
+    .unwrap();
+    let source = include_str!("../src/relocate.rs");
+    tables.retain(|table| !source.contains(&format!("    (\"{table}\", ")));
+    assert!(tables.is_empty(), "{tables:?}");
 }

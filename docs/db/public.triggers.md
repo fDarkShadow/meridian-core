@@ -50,6 +50,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | triggers_touch | CREATE TRIGGER triggers_touch BEFORE UPDATE ON public.triggers FOR EACH ROW EXECUTE FUNCTION touch_updated_at() |
+| triggers_frozen | CREATE TRIGGER triggers_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.triggers FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
 
 ## Relations
 

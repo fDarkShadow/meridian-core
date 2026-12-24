@@ -4,6 +4,7 @@
 
 mod admin;
 mod config;
+mod relocate;
 mod serve;
 
 use std::path::PathBuf;
@@ -11,6 +12,7 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use meridian_observe::JsonLogs;
+use meridian_types::TenantId;
 use tracing::error;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -18,6 +20,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::admin::Plan;
 use crate::config::Role;
+use crate::relocate::Place;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 type Result<T, E = Error> = std::result::Result<T, E>;
@@ -62,6 +65,31 @@ enum Command {
         #[arg(long, value_enum, default_value = "standard")]
         plan: Plan,
     },
+    /// Ends the executions of a tenant and refuses every change, until `unfreeze-tenant`.
+    FreezeTenant {
+        /// The owner of the schema, the object store and the keyring of an engine.
+        #[arg(long)]
+        at: PathBuf,
+        #[arg(long)]
+        tenant: uuid::Uuid,
+        #[arg(long)]
+        motif: String,
+    },
+    UnfreezeTenant {
+        #[arg(long)]
+        at: PathBuf,
+        #[arg(long)]
+        tenant: uuid::Uuid,
+    },
+    /// Copies a frozen tenant to another engine, where it stays frozen until `unfreeze-tenant`.
+    MoveTenant {
+        #[arg(long)]
+        from: PathBuf,
+        #[arg(long)]
+        to: PathBuf,
+        #[arg(long)]
+        tenant: uuid::Uuid,
+    },
     /// Wraps the keys of the tenants with the newest key of the keyring.
     RotateKeys {
         #[arg(long)]
@@ -99,6 +127,17 @@ async fn run(command: Command) -> Result<()> {
             let id = id.unwrap_or_else(uuid::Uuid::now_v7);
             admin::create_tenant(&owner_database_url_file, id, &name, &admin_role, plan).await?;
             println!("{id}");
+            Ok(())
+        }
+        Command::FreezeTenant { at, tenant, motif } => {
+            Place::open(&at).await?.freeze(TenantId(tenant), &motif).await
+        }
+        Command::UnfreezeTenant { at, tenant } => {
+            Place::open(&at).await?.unfreeze(TenantId(tenant)).await
+        }
+        Command::MoveTenant { from, to, tenant } => {
+            let (from, to) = (Place::open(&from).await?, Place::open(&to).await?);
+            println!("{}", from.move_tenant(&to, TenantId(tenant)).await?);
             Ok(())
         }
         Command::RotateKeys { config } => {

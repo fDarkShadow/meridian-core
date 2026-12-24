@@ -48,6 +48,7 @@ impl Scheduler {
         let due: Vec<(Uuid, Uuid, OffsetDateTime)> = sqlx::query_as(
             "SELECT tenant_id, id, next_fire_at FROM triggers
              WHERE enabled AND next_fire_at <= clock_timestamp()
+               AND tenant_id NOT IN (SELECT id FROM tenants WHERE frozen_at IS NOT NULL)
              ORDER BY next_fire_at LIMIT $1",
         )
         .bind(BATCH)

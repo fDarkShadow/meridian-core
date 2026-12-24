@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tenant-@NAME@
+resources:
+  - namespace.yaml
+  - ../../engine
+components:
+  - ../../components/isolated
+  - ../../components/create-tenant
+  - ../../components/release
+configMapGenerator:
+  - name: engine
+    files: [config.json]
+  - name: mcp
+    files: [mcp.json]
+  - name: tenant
+    literals: [ID=@ID@, NAME=@NAME@, PLAN=standard]
+generators:
+  - secrets.yaml
+patches:
+  - target: { kind: ListenerSet, name: public }
+    patch: |
+      - { op: replace, path: /spec/listeners/0/hostname, value: api.@NAME@.meridian.example.com }
+      - { op: replace, path: /spec/listeners/1/hostname, value: mcp.@NAME@.meridian.example.com }
+  - target: { kind: ObjectStore, name: offsite }
+    patch: |
+      - { op: replace, path: /spec/configuration/destinationPath, value: "s3://meridian-backups/tenant-@NAME@" }

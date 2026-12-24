@@ -28,6 +28,12 @@ MCP-010 to MCP-012: what a role of the identity provider means in this tenant. A
 | ---- | ---------- |
 | role_permissions_pkey | CREATE UNIQUE INDEX role_permissions_pkey ON public.role_permissions USING btree (tenant_id, role, permission) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| role_permissions_frozen | CREATE TRIGGER role_permissions_frozen BEFORE INSERT OR DELETE ON public.role_permissions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
+
 ## Relations
 
 ![er](public.role_permissions.svg)
