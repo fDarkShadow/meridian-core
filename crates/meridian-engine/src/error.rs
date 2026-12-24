@@ -15,6 +15,9 @@ pub enum EngineError {
     Conflict(String),
     #[error("{0}")]
     Invalid(String),
+    /// `DET-008`
+    #[error("limit reached: {0}")]
+    LimitReached(String),
     #[error("database error: {0}")]
     Database(#[from] sqlx::Error),
     #[error("object store error: {0}")]

@@ -57,6 +57,7 @@
 | node_runs_expired_leases | CREATE INDEX node_runs_expired_leases ON public.node_runs USING btree (leased_until) WHERE (status = 'running'::node_run_status) |
 | node_runs_due | CREATE INDEX node_runs_due ON public.node_runs USING btree (ready_at) WHERE ((status = 'pending'::node_run_status) AND (ready_at IS NOT NULL)) |
 | node_runs_timeouts | CREATE INDEX node_runs_timeouts ON public.node_runs USING btree (timeout_at) WHERE ((status = 'pending'::node_run_status) AND (timeout_at IS NOT NULL)) |
+| node_runs_running | CREATE INDEX node_runs_running ON public.node_runs USING btree (tenant_id) WHERE (status = 'running'::node_run_status) |
 
 ## Triggers
 

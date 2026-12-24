@@ -52,6 +52,7 @@
 | executions_running_deadline | CREATE INDEX executions_running_deadline ON public.executions USING btree (deadline) WHERE (status = 'running'::execution_status) |
 | executions_by_workflow | CREATE INDEX executions_by_workflow ON public.executions USING btree (tenant_id, workflow_id, created_at DESC) |
 | executions_unpurged | CREATE INDEX executions_unpurged ON public.executions USING btree (updated_at) WHERE ((status <> 'running'::execution_status) AND (payloads_purged_at IS NULL)) |
+| executions_recent | CREATE INDEX executions_recent ON public.executions USING btree (tenant_id, created_at) |
 
 ## Triggers
 

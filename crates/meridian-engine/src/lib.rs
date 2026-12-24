@@ -11,6 +11,7 @@ mod definitions;
 mod engine;
 mod error;
 mod fan_out;
+mod limits;
 mod outbox;
 mod payload;
 mod query;
@@ -29,6 +30,7 @@ pub use engine::{
     Assignment, Claim, Engine, EngineConfig, Failure, Heartbeat, Outcome, Recorded, StartRequest,
 };
 pub use error::{EngineError, Result};
+pub use limits::Limits;
 pub use outbox::{CancelSignal, Dispatch, Event, Message, ScheduleWindow, StopMode};
 pub use payload::{PayloadRef, PayloadStore};
 pub use query::{

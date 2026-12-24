@@ -25,6 +25,8 @@ const KEYRING: &str =
 type Received = Arc<Mutex<Vec<(String, String, String)>>>;
 
 struct World {
+    db: Db,
+    admin: sqlx::PgPool,
     egress: Egress,
     strict: Egress,
     connections: Connections,
@@ -77,13 +79,15 @@ impl World {
         let tenant = TenantId(test.tenant("acme").await);
         let db = Db::connect(test.options.clone(), 5).await.unwrap();
         let secrets = PostgresSecrets::new(db.clone(), Keyring::parse(KEYRING).unwrap());
-        let connections = Connections::new(db, secrets.clone());
+        let connections = Connections::new(db.clone(), secrets.clone());
         let secrets = Arc::new(secrets);
         let strict = EgressConfig::default();
         let local =
             EgressConfig { allow_insecure: true, max_response_bytes: 1000, ..strict.clone() };
         let received = Received::default();
         Self {
+            db,
+            admin: test.admin,
             egress: Egress::new(connections.clone(), secrets.clone(), local).unwrap(),
             strict: Egress::new(connections.clone(), secrets, strict).unwrap(),
             connections,
@@ -226,4 +230,23 @@ async fn the_host_refreshes_the_token_once_for_everyone() {
     let paths: Vec<_> = received.iter().map(|(path, ..)| path.as_str()).collect();
     assert_eq!(paths, ["/revoked", "/token", "/revoked"]);
     assert!(received[1].2.contains("refresh_token=rt-1"));
+}
+
+/// DET-001
+#[tokio::test]
+async fn every_call_is_counted() {
+    let world = World::new().await;
+    world.connect(Auth::Bearer, &[&world.here()], Some("hunter2")).await;
+    world.get("/", true).await.unwrap();
+    world.egress.write_usage(&world.db).await.unwrap();
+    world.get("/large", true).await.unwrap_err();
+    world.egress.write_usage(&world.db).await.unwrap();
+    world.egress.write_usage(&world.db).await.unwrap();
+    let usage: (String, i64, i64, i64) =
+        sqlx::query_as("SELECT host, calls, bytes_sent, bytes_received FROM egress_usage")
+            .fetch_one(&world.admin)
+            .await
+            .unwrap();
+    assert_eq!((usage.0.as_str(), usage.1), ("127.0.0.1", 2));
+    assert!(usage.2 > 40 && usage.3 > 1000, "{usage:?}");
 }

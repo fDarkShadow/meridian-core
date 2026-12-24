@@ -12,7 +12,7 @@ use meridian_types::NodeRunStatus;
 
 use crate::payload::PayloadRef;
 use crate::transition::{Run, Step, Transition};
-use crate::{EngineError, Failure, Result};
+use crate::{EngineError, Failure, Limits, Result};
 
 /// `Map` and `Parallel`. Each item or branch has one durable container run in `node_runs`:
 /// `node_id` is the fan-out and `iteration_index` the item (`LIFE-009`). It is `pending` while
@@ -36,7 +36,9 @@ impl Transition<'_> {
             }
             Kind::Map(map) => {
                 let scope = scope.with("input", input);
-                match self.map_inputs(map, &scope) {
+                let limits = Limits::read(self.connection, self.execution.tenant_id).await?;
+                let allowed = limits.max_map_items.map_or(u32::MAX, i32::cast_unsigned);
+                match self.map_inputs(map, allowed.min(map.max_items), &scope) {
                     Ok(inputs) => (inputs, map.max_concurrency as usize),
                     Err(failure) => {
                         self.push(Step::Failed { run, failure });
@@ -121,16 +123,17 @@ impl Transition<'_> {
     fn map_inputs(
         &mut self,
         map: &meridian_ir::Map,
+        max_items: u32,
         scope: &meridian_ir::Scope,
     ) -> Result<Vec<PayloadRef>, Failure> {
         let items = map.items.evaluate(scope).map_err(Failure::runtime)?;
         let serde_json::Value::Array(items) = items else {
             return Err(Failure::runtime("`Items` is not a list"));
         };
-        if items.len() > map.max_items as usize {
+        if items.len() > max_items as usize {
             return Err(Failure::new(
                 ERROR_TOO_MANY_ITEMS,
-                format!("{} items, at most {} allowed: paginate", items.len(), map.max_items),
+                format!("{} items, at most {} allowed: paginate", items.len(), max_items),
             ));
         }
         (0..)

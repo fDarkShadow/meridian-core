@@ -79,6 +79,30 @@
           "nullable": false,
           "default": "false",
           "comment": "MCP-014: lets an agent, and so its model, read data that can be personal. Off by default."
+        },
+        {
+          "name": "max_running_nodes",
+          "type": "integer",
+          "nullable": true,
+          "comment": "DET-008: nodes of the tenant that run at the same time. The engine reads the limits and cannot change them. NULL: only the limits of the platform."
+        },
+        {
+          "name": "max_executions_per_day",
+          "type": "integer",
+          "nullable": true,
+          "comment": "DET-008: executions started in the last 24 hours."
+        },
+        {
+          "name": "max_map_items",
+          "type": "integer",
+          "nullable": true,
+          "comment": "DET-008: items of one Map."
+        },
+        {
+          "name": "max_execution_seconds",
+          "type": "integer",
+          "nullable": true,
+          "comment": "DET-008: longest life of an execution."
         }
       ],
       "indexes": [
@@ -130,6 +154,46 @@
           "referenced_table": "",
           "columns": [
             "id"
+          ]
+        },
+        {
+          "name": "tenants_max_execution_seconds_check",
+          "type": "CHECK",
+          "def": "CHECK ((max_execution_seconds \u003e 0))",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "max_execution_seconds"
+          ]
+        },
+        {
+          "name": "tenants_max_executions_per_day_check",
+          "type": "CHECK",
+          "def": "CHECK ((max_executions_per_day \u003e 0))",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "max_executions_per_day"
+          ]
+        },
+        {
+          "name": "tenants_max_map_items_check",
+          "type": "CHECK",
+          "def": "CHECK ((max_map_items \u003e 0))",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "max_map_items"
+          ]
+        },
+        {
+          "name": "tenants_max_running_nodes_check",
+          "type": "CHECK",
+          "def": "CHECK ((max_running_nodes \u003e 0))",
+          "table": "public.tenants",
+          "referenced_table": "",
+          "columns": [
+            "max_running_nodes"
           ]
         },
         {
@@ -910,6 +974,15 @@
           "columns": [
             "updated_at"
           ]
+        },
+        {
+          "name": "executions_recent",
+          "def": "CREATE INDEX executions_recent ON public.executions USING btree (tenant_id, created_at)",
+          "table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "created_at"
+          ]
         }
       ],
       "constraints": [
@@ -1261,6 +1334,14 @@
           "table": "public.node_runs",
           "columns": [
             "timeout_at"
+          ]
+        },
+        {
+          "name": "node_runs_running",
+          "def": "CREATE INDEX node_runs_running ON public.node_runs USING btree (tenant_id) WHERE (status = 'running'::node_run_status)",
+          "table": "public.node_runs",
+          "columns": [
+            "tenant_id"
           ]
         }
       ],
@@ -3677,6 +3758,296 @@
           "def": "CREATE TRIGGER export_cursors_touch BEFORE UPDATE ON public.export_cursors FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
         }
       ]
+    },
+    {
+      "name": "public.egress_usage",
+      "type": "BASE TABLE",
+      "comment": "DET-001: what the nodes of a tenant sent through the host. Best effort: a crash loses the last seconds.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "hour",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "host",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "calls",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "bytes_sent",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "bytes_received",
+          "type": "bigint",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "egress_usage_pkey",
+          "def": "CREATE UNIQUE INDEX egress_usage_pkey ON public.egress_usage USING btree (tenant_id, hour, host)",
+          "table": "public.egress_usage",
+          "columns": [
+            "tenant_id",
+            "hour",
+            "host"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "egress_usage_bytes_received_not_null",
+          "type": "n",
+          "def": "NOT NULL bytes_received",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "bytes_received"
+          ]
+        },
+        {
+          "name": "egress_usage_bytes_sent_not_null",
+          "type": "n",
+          "def": "NOT NULL bytes_sent",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "bytes_sent"
+          ]
+        },
+        {
+          "name": "egress_usage_calls_not_null",
+          "type": "n",
+          "def": "NOT NULL calls",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "calls"
+          ]
+        },
+        {
+          "name": "egress_usage_host_not_null",
+          "type": "n",
+          "def": "NOT NULL host",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "host"
+          ]
+        },
+        {
+          "name": "egress_usage_hour_not_null",
+          "type": "n",
+          "def": "NOT NULL hour",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "hour"
+          ]
+        },
+        {
+          "name": "egress_usage_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "egress_usage_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.egress_usage",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "egress_usage_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, hour, host)",
+          "table": "public.egress_usage",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "hour",
+            "host"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.egress_alerts",
+      "type": "BASE TABLE",
+      "comment": "DET-001: anomalies found against the past of the same tenant. One row per kind and period. The audit log carries each of them to the sinks.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "host",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "period",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "observed",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "expected",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "egress_alerts_pkey",
+          "def": "CREATE UNIQUE INDEX egress_alerts_pkey ON public.egress_alerts USING btree (tenant_id, kind, host, period)",
+          "table": "public.egress_alerts",
+          "columns": [
+            "tenant_id",
+            "kind",
+            "host",
+            "period"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "egress_alerts_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "egress_alerts_expected_not_null",
+          "type": "n",
+          "def": "NOT NULL expected",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "expected"
+          ]
+        },
+        {
+          "name": "egress_alerts_host_not_null",
+          "type": "n",
+          "def": "NOT NULL host",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "host"
+          ]
+        },
+        {
+          "name": "egress_alerts_kind_not_null",
+          "type": "n",
+          "def": "NOT NULL kind",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "kind"
+          ]
+        },
+        {
+          "name": "egress_alerts_observed_not_null",
+          "type": "n",
+          "def": "NOT NULL observed",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "observed"
+          ]
+        },
+        {
+          "name": "egress_alerts_period_not_null",
+          "type": "n",
+          "def": "NOT NULL period",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "period"
+          ]
+        },
+        {
+          "name": "egress_alerts_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "egress_alerts_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.egress_alerts",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "egress_alerts_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, kind, host, period)",
+          "table": "public.egress_alerts",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "kind",
+            "host",
+            "period"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -4100,6 +4471,32 @@
     },
     {
       "table": "public.export_cursors",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.egress_usage",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.egress_alerts",
       "columns": [
         "tenant_id"
       ],

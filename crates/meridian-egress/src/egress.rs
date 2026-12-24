@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use base64::prelude::{Engine as _, BASE64_STANDARD};
+use meridian_engine::Db;
 use meridian_runtime::{HttpError, HttpRequest, HttpResponse};
 use meridian_secrets::{Auth, Connection, Connections, SecretProvider};
 use meridian_types::{Secret, TenantId};
@@ -15,6 +16,7 @@ use tokio::sync::Semaphore;
 use tracing::warn;
 
 use crate::address::{is_public, PublicOnly};
+use crate::usage::Usage;
 
 const PARALLEL_REFRESHES: usize = 2;
 const REDACTED: &[u8] = b"[REDACTED]";
@@ -60,6 +62,7 @@ pub struct Egress {
     /// A refresh holds two database connections. This keeps many of them from taking the whole
     /// pool and waiting for each other.
     pub(crate) refreshes: Arc<Semaphore>,
+    usage: Usage,
     config: EgressConfig,
 }
 
@@ -81,7 +84,19 @@ impl Egress {
             client = client.dns_resolver(Arc::new(PublicOnly));
         }
         let refreshes = Arc::new(Semaphore::new(PARALLEL_REFRESHES));
-        Ok(Self { client: client.build()?, connections, secrets, refreshes, config })
+        Ok(Self {
+            client: client.build()?,
+            connections,
+            secrets,
+            refreshes,
+            usage: Usage::default(),
+            config,
+        })
+    }
+
+    /// Writes what was counted since the last time (`DET-001`).
+    pub async fn write_usage(&self, db: &Db) -> meridian_engine::Result<()> {
+        self.usage.write(db).await
     }
 
     /// The calls of one invocation, through the connection that its state names.
@@ -144,20 +159,40 @@ impl Session {
         }
         let method = Method::from_bytes(request.method.as_bytes())
             .map_err(|_| refused("the method is not valid"))?;
-        let call = Call { url, method, headers: headers(&request)?, body: request.body };
+        let host = host.to_string();
+        let headers = headers(&request)?;
+        let sent = request.url.len()
+            + request.headers.iter().map(|(name, value)| name.len() + value.len()).sum::<usize>()
+            + request.body.as_ref().map_or(0, Vec::len);
+        let call = Call { url, method, headers, body: request.body };
+        let result = self.call(&call, &connection, request.with_credential).await;
+        let received = match &result {
+            Ok(response) => response.body.len(),
+            Err(HttpError::TooLarge) => self.egress.config.max_response_bytes,
+            Err(_) => 0,
+        };
+        self.egress.usage.add(self.tenant, &host, sent, received);
+        result
+    }
 
-        if !request.with_credential {
-            return self.egress.call(&call, None).await;
+    async fn call(
+        &self,
+        call: &Call,
+        connection: &Connection,
+        with_credential: bool,
+    ) -> Result<HttpResponse, HttpError> {
+        if !with_credential {
+            return self.egress.call(call, None).await;
         }
-        let credential = self.credential(&connection, None).await?;
-        let response = self.egress.call(&call, credential.as_ref()).await?;
+        let credential = self.credential(connection, None).await?;
+        let response = self.egress.call(call, credential.as_ref()).await?;
         // A token can be revoked before it expires.
         let expired = response.status == StatusCode::UNAUTHORIZED.as_u16();
         if !(expired && matches!(connection.auth, Auth::OAuth2 { .. })) {
             return Ok(response);
         }
-        let credential = self.credential(&connection, credential.as_ref()).await?;
-        self.egress.call(&call, credential.as_ref()).await
+        let credential = self.credential(connection, credential.as_ref()).await?;
+        self.egress.call(call, credential.as_ref()).await
     }
 
     async fn credential(

@@ -8,11 +8,15 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | uuid | gen_random_uuid() | false | [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.workflow_versions](public.workflow_versions.md) [public.wasm_modules](public.wasm_modules.md) [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.connections](public.connections.md) [public.audit_heads](public.audit_heads.md) [public.audit_log](public.audit_log.md) [public.outbox](public.outbox.md) [public.tenant_keys](public.tenant_keys.md) [public.secrets](public.secrets.md) [public.role_permissions](public.role_permissions.md) [public.triggers](public.triggers.md) [public.trigger_events](public.trigger_events.md) [public.export_cursors](public.export_cursors.md) |  |  |
+| id | uuid | gen_random_uuid() | false | [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.workflow_versions](public.workflow_versions.md) [public.wasm_modules](public.wasm_modules.md) [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.connections](public.connections.md) [public.audit_heads](public.audit_heads.md) [public.audit_log](public.audit_log.md) [public.outbox](public.outbox.md) [public.tenant_keys](public.tenant_keys.md) [public.secrets](public.secrets.md) [public.role_permissions](public.role_permissions.md) [public.triggers](public.triggers.md) [public.trigger_events](public.trigger_events.md) [public.export_cursors](public.export_cursors.md) [public.egress_usage](public.egress_usage.md) [public.egress_alerts](public.egress_alerts.md) |  |  |
 | name | text |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | capture_payloads | boolean | false | false |  |  | SEC-010: exports the inputs and outputs of the nodes. Off unless the tenant asks for it. |
 | agent_payloads | boolean | false | false |  |  | MCP-014: lets an agent, and so its model, read data that can be personal. Off by default. |
+| max_running_nodes | integer |  | true |  |  | DET-008: nodes of the tenant that run at the same time. The engine reads the limits and cannot change them. NULL: only the limits of the platform. |
+| max_executions_per_day | integer |  | true |  |  | DET-008: executions started in the last 24 hours. |
+| max_map_items | integer |  | true |  |  | DET-008: items of one Map. |
+| max_execution_seconds | integer |  | true |  |  | DET-008: longest life of an execution. |
 
 ## Constraints
 
@@ -22,6 +26,10 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 | tenants_capture_payloads_not_null | n | NOT NULL capture_payloads |
 | tenants_created_at_not_null | n | NOT NULL created_at |
 | tenants_id_not_null | n | NOT NULL id |
+| tenants_max_execution_seconds_check | CHECK | CHECK ((max_execution_seconds > 0)) |
+| tenants_max_executions_per_day_check | CHECK | CHECK ((max_executions_per_day > 0)) |
+| tenants_max_map_items_check | CHECK | CHECK ((max_map_items > 0)) |
+| tenants_max_running_nodes_check | CHECK | CHECK ((max_running_nodes > 0)) |
 | tenants_name_not_null | n | NOT NULL name |
 | tenants_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 

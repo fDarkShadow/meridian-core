@@ -18,7 +18,7 @@ use crate::audit::{self, AuditEntry, AuditResult};
 use crate::outbox::Dispatch;
 use crate::signal::SignalKeys;
 use crate::transition::{Execution, Run, Step, Transition};
-use crate::{Db, EngineError, PayloadStore, Result};
+use crate::{Db, EngineError, Limits, PayloadStore, Result};
 
 #[derive(Clone, Debug)]
 pub struct EngineConfig {
@@ -89,6 +89,8 @@ pub enum Claim {
     Run(Box<Assignment>),
     /// `INV-005`: nothing to do for this message. Acknowledge it.
     Discard(&'static str),
+    /// `DET-008`: the tenant already runs as many nodes as it may. Deliver the message again.
+    Later,
 }
 
 /// Everything a worker needs to run a node.
@@ -197,7 +199,10 @@ impl Engine {
         new: NewExecution<'_>,
         input: &Value,
     ) -> Result<Transition<'a>> {
+        let limits = Limits::read(connection, tenant).await?;
+        limits.check_volume(connection, tenant).await?;
         let ir = self.ir(connection, tenant, &new.ir_hash).await?;
+        let seconds = limits.max_execution_seconds.map_or(f64::INFINITY, f64::from);
         let id = ExecutionId::generate();
         let mut payloads = crate::payload::Payloads::new(self.payloads.clone(), tenant, id);
         let input_ref = payloads.put(input);
@@ -212,7 +217,7 @@ impl Engine {
         .bind(new.workflow_id.0)
         .bind(&new.ir_hash)
         .bind(new.replay_of.map(|id| id.0))
-        .bind(f64::from(ir.timeout_seconds))
+        .bind(f64::from(ir.timeout_seconds).min(seconds))
         .bind(input_ref.as_str())
         .bind(new.actor.to_string())
         .fetch_one(&mut *connection)
@@ -247,6 +252,10 @@ impl Engine {
             NodeRunStatus::Pending => return Ok(Claim::Discard("not due yet")),
             NodeRunStatus::Running => return Ok(Claim::Discard("already running")),
             _ => return Ok(Claim::Discard("already terminal")),
+        }
+        let limits = Limits::read(transition.connection, dispatch.tenant_id).await?;
+        if !limits.has_free_slot(transition.connection, dispatch.tenant_id).await? {
+            return Ok(Claim::Later);
         }
 
         let node = NodePath::new(&*key.node_id);

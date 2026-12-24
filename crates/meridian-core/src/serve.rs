@@ -11,8 +11,8 @@ use clap::ValueEnum;
 use meridian_api::Api;
 use meridian_auth::{Authenticator, Roles};
 use meridian_bus::Relay;
-use meridian_egress::{Egress, EgressConfig};
-use meridian_engine::{Engine, Reconciler};
+use meridian_egress::{Detector, DetectorConfig, Egress, EgressConfig};
+use meridian_engine::{Db, Engine, Reconciler};
 use meridian_observe::Exporter;
 use meridian_runtime::Runtime;
 use meridian_secrets::Connections;
@@ -32,6 +32,8 @@ const SWEEP_EVERY: Duration = Duration::from_secs(5);
 const REDISPATCH_AFTER: Duration = Duration::from_secs(60);
 const SCHEDULE_EVERY: Duration = Duration::from_secs(1);
 const EXPORT_EVERY: Duration = Duration::from_secs(5);
+const COUNT_EVERY: Duration = Duration::from_secs(15);
+const DETECT_EVERY: Duration = Duration::from_secs(300);
 const CLEAN_EVERY: Duration = Duration::from_secs(600);
 /// A pod has 30 seconds to stop. The worker gives its nodes 25 of them.
 const STOP_WITHIN: Duration = Duration::from_secs(28);
@@ -80,8 +82,10 @@ pub async fn serve(config: Config, roles: &[Role]) -> Result<()> {
                     ..WorkerConfig::new(uuid::Uuid::now_v7().to_string())
                 };
                 let (engine, bus, runtime) = (engine.clone(), bus.clone(), runtime.clone());
-                let worker = Worker::new(engine, bus, egress, runtime, settings);
-                tasks.spawn(async move { Ok(worker.run(stop).await?) });
+                let worker = Worker::new(engine, bus, egress.clone(), runtime, settings);
+                let ended = stop.clone();
+                tasks.spawn(async move { Ok(worker.run(ended).await?) });
+                tasks.spawn(count(egress, db.clone(), stop));
             }
             Role::Reconciler => {
                 tasks.spawn(reconcile(engine.clone(), stop));
@@ -123,6 +127,9 @@ pub async fn serve(config: Config, roles: &[Role]) -> Result<()> {
                     exporter.run(&bus, EXPORT_EVERY, stop).await;
                     Ok(())
                 });
+            }
+            Role::Detector => {
+                tasks.spawn(detect(Detector::new(db.clone(), DetectorConfig::default()), stop));
             }
             Role::Janitor => {
                 let relay = Relay::new(db.clone(), bus.clone());
@@ -215,6 +222,26 @@ async fn reconcile(engine: Engine, mut stop: Stop) -> Result<()> {
             Err(e) => warn!(error = %e, "the sweep failed"),
         }
         pause(SWEEP_EVERY, &mut stop).await;
+    }
+    Ok(())
+}
+
+async fn count(egress: Egress, db: Db, mut stop: Stop) -> Result<()> {
+    while !*stop.borrow() {
+        pause(COUNT_EVERY, &mut stop).await;
+        if let Err(e) = egress.write_usage(&db).await {
+            warn!(error = %e, "the use of the network could not be written");
+        }
+    }
+    Ok(())
+}
+
+async fn detect(detector: Detector, mut stop: Stop) -> Result<()> {
+    while !*stop.borrow() {
+        if let Err(e) = detector.sweep().await {
+            warn!(error = %e, "the detector failed");
+        }
+        pause(DETECT_EVERY, &mut stop).await;
     }
     Ok(())
 }
