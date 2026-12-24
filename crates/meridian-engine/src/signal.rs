@@ -26,6 +26,7 @@ pub struct SignalKeys(Arc<[(String, Secret<Vec<u8>>)]>);
 
 impl SignalKeys {
     /// Newest first.
+    #[allow(clippy::disallowed_methods)]
     pub fn new(keys: Vec<(String, Secret<Vec<u8>>)>) -> Result<Self> {
         if keys.is_empty() {
             return Err(EngineError::Invalid("at least one signing key is needed".into()));
@@ -46,6 +47,7 @@ impl SignalKeys {
         &self.0[0].0
     }
 
+    #[allow(clippy::disallowed_methods)]
     fn mac(&self, claims: &Claims) -> Result<Option<Hmac<Sha256>>> {
         let Some((_, key)) = self.0.iter().find(|(id, _)| *id == claims.key_id) else {
             return Ok(None);

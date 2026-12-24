@@ -2602,6 +2602,293 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.tenant_keys",
+      "type": "BASE TABLE",
+      "comment": "SEC-003: data-encryption keys, each encrypted by the key-encryption key named in kek_id.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "kek_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "wrapped_key",
+          "type": "bytea",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "tenant_keys_pkey",
+          "def": "CREATE UNIQUE INDEX tenant_keys_pkey ON public.tenant_keys USING btree (tenant_id, version)",
+          "table": "public.tenant_keys",
+          "columns": [
+            "tenant_id",
+            "version"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "tenant_keys_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "tenant_keys_kek_id_not_null",
+          "type": "n",
+          "def": "NOT NULL kek_id",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "kek_id"
+          ]
+        },
+        {
+          "name": "tenant_keys_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "tenant_keys_version_check",
+          "type": "CHECK",
+          "def": "CHECK ((version \u003e 0))",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "tenant_keys_version_not_null",
+          "type": "n",
+          "def": "NOT NULL version",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "version"
+          ]
+        },
+        {
+          "name": "tenant_keys_wrapped_key_not_null",
+          "type": "n",
+          "def": "NOT NULL wrapped_key",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "wrapped_key"
+          ]
+        },
+        {
+          "name": "tenant_keys_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.tenant_keys",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "tenant_keys_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, version)",
+          "table": "public.tenant_keys",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "version"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.secrets",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "key_version",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "ciphertext",
+          "type": "bytea",
+          "nullable": false,
+          "comment": "SEC-003: nonce and XChaCha20-Poly1305 output. The tenant, the secret and the key version are authenticated."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "secrets_pkey",
+          "def": "CREATE UNIQUE INDEX secrets_pkey ON public.secrets USING btree (tenant_id, id)",
+          "table": "public.secrets",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "secrets_ciphertext_not_null",
+          "type": "n",
+          "def": "NOT NULL ciphertext",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "ciphertext"
+          ]
+        },
+        {
+          "name": "secrets_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "secrets_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "secrets_key_version_not_null",
+          "type": "n",
+          "def": "NOT NULL key_version",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "key_version"
+          ]
+        },
+        {
+          "name": "secrets_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "secrets_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "secrets_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.secrets",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "secrets_tenant_id_key_version_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, key_version) REFERENCES tenant_keys(tenant_id, version)",
+          "table": "public.secrets",
+          "referenced_table": "public.tenant_keys",
+          "columns": [
+            "tenant_id",
+            "key_version"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "version"
+          ]
+        },
+        {
+          "name": "secrets_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, id)",
+          "table": "public.secrets",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "secrets_touch",
+          "def": "CREATE TRIGGER secrets_touch BEFORE UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        }
+      ]
     }
   ],
   "relations": [
@@ -2897,6 +3184,47 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.tenant_keys",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.secrets",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.secrets",
+      "columns": [
+        "tenant_id",
+        "key_version"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenant_keys",
+      "parent_columns": [
+        "tenant_id",
+        "version"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, key_version) REFERENCES tenant_keys(tenant_id, version)"
     }
   ],
   "functions": [

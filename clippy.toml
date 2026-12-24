@@ -4,3 +4,8 @@
 
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+
+# SEC-007: each place that unwraps a secret needs an explicit exception, which a reviewer sees.
+disallowed-methods = [
+    { path = "meridian_types::Secret::expose_secret", reason = "SEC-007: only the host I/O and the key handling unwrap a secret" },
+]
