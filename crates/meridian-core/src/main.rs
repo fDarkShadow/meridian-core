@@ -16,6 +16,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::EnvFilter;
 
+use crate::admin::Plan;
 use crate::config::Role;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -47,7 +48,7 @@ enum Command {
         listen: String,
     },
     /// Creates a tenant whose administrators have `role` at the identity provider. Running it
-    /// again changes nothing but the permissions of the role.
+    /// again only changes the limits and the permissions of the role.
     CreateTenant {
         /// The login that owns the schema: the engine itself cannot create a tenant.
         #[arg(long)]
@@ -58,6 +59,8 @@ enum Command {
         name: String,
         #[arg(long)]
         admin_role: String,
+        #[arg(long, value_enum, default_value = "standard")]
+        plan: Plan,
     },
     /// Wraps the keys of the tenants with the newest key of the keyring.
     RotateKeys {
@@ -92,9 +95,9 @@ async fn run(command: Command) -> Result<()> {
     match command {
         Command::Serve { config, roles } => serve::serve(config::read(&config)?, &roles).await,
         Command::Mcp { config, listen } => serve::mcp(config::read(&config)?, &listen).await,
-        Command::CreateTenant { owner_database_url_file, id, name, admin_role } => {
+        Command::CreateTenant { owner_database_url_file, id, name, admin_role, plan } => {
             let id = id.unwrap_or_else(uuid::Uuid::now_v7);
-            admin::create_tenant(&owner_database_url_file, id, &name, &admin_role).await?;
+            admin::create_tenant(&owner_database_url_file, id, &name, &admin_role, plan).await?;
             println!("{id}");
             Ok(())
         }

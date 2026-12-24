@@ -41,6 +41,8 @@ pub enum Role {
     Triggers,
     /// Sends the audit log and the events to the sinks.
     Exporter,
+    /// Looks for abnormal outgoing calls.
+    Detector,
     /// Deletes old payloads and what the relay has published.
     Janitor,
 }

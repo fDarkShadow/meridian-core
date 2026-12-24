@@ -8,5 +8,7 @@
 mod address;
 mod egress;
 mod oauth;
+mod usage;
 
 pub use egress::{Egress, EgressConfig, Session};
+pub use usage::{Detector, DetectorConfig};

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use base64::prelude::{Engine as _, BASE64_STANDARD};
 use meridian_auth::{Permission, Roles};
-use meridian_engine::Db;
+use meridian_engine::{Db, Limits};
 use meridian_secrets::generate_key;
 use meridian_types::{Actor, TenantId};
 use serde_json::json;
@@ -17,14 +17,52 @@ use wit_component::ComponentEncoder;
 use crate::config::{database_options, Config};
 use crate::Result;
 
-pub async fn create_tenant(owner: &Path, id: Uuid, name: &str, admin_role: &str) -> Result<()> {
+/// `DET-008`
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum Plan {
+    /// Only the limits of the platform.
+    Standard,
+    Free,
+}
+
+pub async fn create_tenant(
+    owner: &Path,
+    id: Uuid,
+    name: &str,
+    admin_role: &str,
+    plan: Plan,
+) -> Result<()> {
+    let limits = match plan {
+        Plan::Standard => Limits::default(),
+        Plan::Free => Limits::FREE,
+    };
     let options = database_options(owner)?;
     let mut connection = PgConnection::connect_with(&options).await?;
-    sqlx::query("INSERT INTO tenants (id, name) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING")
-        .bind(id)
-        .bind(name)
-        .execute(&mut connection)
+    let mut tx = connection.begin().await?;
+    // The row-level security applies to the owner of the schema too.
+    sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
+        .bind(id.to_string())
+        .execute(&mut *tx)
         .await?;
+    sqlx::query(
+        "INSERT INTO tenants (id, name, max_running_nodes, max_executions_per_day, max_map_items,
+                              max_execution_seconds)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (id) DO UPDATE
+         SET max_running_nodes = excluded.max_running_nodes,
+             max_executions_per_day = excluded.max_executions_per_day,
+             max_map_items = excluded.max_map_items,
+             max_execution_seconds = excluded.max_execution_seconds",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(limits.max_running_nodes)
+    .bind(limits.max_executions_per_day)
+    .bind(limits.max_map_items)
+    .bind(limits.max_execution_seconds)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
     connection.close().await?;
     let roles = Roles::new(Db::connect(options, 1).await?);
     let everything = Permission::ALL.iter().copied().collect();

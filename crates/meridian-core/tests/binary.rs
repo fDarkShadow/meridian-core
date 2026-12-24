@@ -55,6 +55,24 @@ struct World {
     client: reqwest::Client,
 }
 
+async fn login(test: &TestDb, creates_tenants: bool) -> reqwest::Url {
+    let name = format!("login_{}", Uuid::new_v4().simple());
+    let run = async |sql: String| {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(sql)).execute(&test.admin).await.unwrap();
+    };
+    run(format!("CREATE ROLE {name} LOGIN PASSWORD 'login' IN ROLE meridian_app")).await;
+    if creates_tenants {
+        run(format!("GRANT SELECT, INSERT, UPDATE ON tenants TO {name}")).await;
+    } else {
+        run(format!("GRANT meridian_system TO {name}")).await;
+    }
+    let mut url: reqwest::Url = std::env::var("DATABASE_URL").unwrap().parse().unwrap();
+    url.set_path(test.options.get_database().unwrap());
+    url.set_username(&name).unwrap();
+    url.set_password(Some("login")).unwrap();
+    url
+}
+
 impl World {
     async fn new() -> Self {
         let test = TestDb::new().await;
@@ -66,13 +84,13 @@ impl World {
             std::fs::write(&path, content).unwrap();
             path
         };
-        let mut database: reqwest::Url = std::env::var("DATABASE_URL").unwrap().parse().unwrap();
-        database.set_path(test.options.get_database().unwrap());
+        // Logins with no more rights than in production, where neither is a superuser.
+        let (owner, engine) = (login(&test, true).await, login(&test, false).await);
         let keyring = Command::new(BINARY).args(["new-keyring", "--id", "a"]).output().unwrap();
         let keyring = String::from_utf8(keyring.stdout).unwrap();
         let config = json!({
             "listen": "127.0.0.1:0",
-            "database": {"url_file": file("database", database.as_str()), "max_connections": 8},
+            "database": {"url_file": file("database", engine.as_str()), "max_connections": 8},
             "nats": {
                 "url": std::env::var("NATS_URL").unwrap(),
                 "prefix": format!("test-{}", Uuid::new_v4().simple()),
@@ -86,6 +104,7 @@ impl World {
                 {"name": "file", "to": {"type": "file", "path": directory.join("audit.jsonl")}},
             ],
         });
+        file("owner", owner.as_str());
         let mut world = Self {
             directory,
             url: String::new(),
@@ -109,7 +128,7 @@ impl World {
         let created = Command::new(BINARY)
             .args(["create-tenant", "--name", "acme", "--admin-role", "admin"])
             .args(["--id", &self.tenant.to_string(), "--owner-database-url-file"])
-            .arg(self.directory.join("database"))
+            .arg(self.directory.join("owner"))
             .output()
             .unwrap();
         assert!(created.status.success(), "{}", String::from_utf8_lossy(&created.stderr));
@@ -205,7 +224,7 @@ async fn an_execution_survives_the_death_of_every_process() {
     world.create_tenant();
     let received = Received::default();
     let provider = provider(Arc::clone(&received)).await;
-    let control = "api,reconciler,relay,scheduler,triggers,exporter,janitor";
+    let control = "api,reconciler,relay,scheduler,triggers,exporter,detector,janitor";
     let mut api = world.start("api.json", control);
     let mut worker = world.start("worker.json", "worker");
     world.ready().await;
@@ -276,7 +295,7 @@ async fn an_execution_survives_the_death_of_every_process() {
     let (logs, audit) = (world.read("logs"), world.read("audit.jsonl"));
     assert!(audit.contains("execution:start"), "{audit}");
     for text in [logs, audit] {
-        assert!(!text.contains(SECRET) && !text.contains("meridian:meridian@"));
+        assert!(!text.contains(SECRET) && !text.contains(":login@"));
     }
     std::fs::remove_dir_all(&world.directory).unwrap();
 }

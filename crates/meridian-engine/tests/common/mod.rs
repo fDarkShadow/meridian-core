@@ -100,6 +100,7 @@ impl World {
     pub async fn claim(&self, dispatch: &Dispatch) -> Assignment {
         match self.engine.claim(dispatch, WORKER).await.unwrap() {
             Claim::Run(assignment) => *assignment,
+            Claim::Later => panic!("{} has to wait", dispatch.key),
             Claim::Discard(reason) => panic!("{} was discarded: {reason}", dispatch.key),
         }
     }

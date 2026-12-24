@@ -5,7 +5,7 @@
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [public.schema_migrations](public.schema_migrations.md) | 1 |  | BASE TABLE |
-| [public.tenants](public.tenants.md) | 5 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
+| [public.tenants](public.tenants.md) | 9 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
 | [public.workflow_irs](public.workflow_irs.md) | 4 | DAT-013: compiled IR in canonical JSON, addressed by its hash. | BASE TABLE |
 | [public.workflows](public.workflows.md) | 5 |  | BASE TABLE |
 | [public.workflow_versions](public.workflow_versions.md) | 5 | DAT-013: (workflow, version) -> hash. A rollback repoints workflows.current_version. | BASE TABLE |
@@ -24,6 +24,8 @@
 | [public.triggers](public.triggers.md) | 11 |  | BASE TABLE |
 | [public.trigger_events](public.trigger_events.md) | 12 | LIFE-026: what a trigger received, stored before the caller gets its answer. | BASE TABLE |
 | [public.export_cursors](public.export_cursors.md) | 4 | OBS-006: last audit entry that each sink has received. An entry can be exported twice, never zero times. | BASE TABLE |
+| [public.egress_usage](public.egress_usage.md) | 6 | DET-001: what the nodes of a tenant sent through the host. Best effort: a crash loses the last seconds. | BASE TABLE |
+| [public.egress_alerts](public.egress_alerts.md) | 7 | DET-001: anomalies found against the past of the same tenant. One row per kind and period. The audit log carries each of them to the sinks. | BASE TABLE |
 
 ## Stored procedures and functions
 

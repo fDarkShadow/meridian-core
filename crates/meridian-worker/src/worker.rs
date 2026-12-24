@@ -61,6 +61,12 @@ struct Inner {
     config: WorkerConfig,
 }
 
+enum Received {
+    Handled,
+    /// The tenant runs as many nodes as it may.
+    Later,
+}
+
 impl Worker {
     pub fn new(
         engine: Engine,
@@ -134,7 +140,8 @@ impl Inner {
     /// `LIFE-001`: the message is acknowledged once its effect is in Postgres.
     async fn handle(&self, delivery: &Delivery<Dispatch>) {
         let acknowledged = match self.process(delivery).await {
-            Ok(()) => delivery.ack().await,
+            Ok(Received::Handled) => delivery.ack().await,
+            Ok(Received::Later) => delivery.retry(RETRY_DELIVERY).await,
             Err(e) => {
                 warn!(run = %delivery.item.key, error = %e, "the run could not be processed");
                 delivery.retry(RETRY_DELIVERY).await
@@ -146,20 +153,22 @@ impl Inner {
         }
     }
 
-    async fn process(&self, delivery: &Delivery<Dispatch>) -> Result<()> {
+    async fn process(&self, delivery: &Delivery<Dispatch>) -> Result<Received> {
         let assignment = match self.engine.claim(&delivery.item, &self.config.id).await? {
             Claim::Run(assignment) => *assignment,
             Claim::Discard(reason) => {
                 debug!(run = %delivery.item.key, reason, "discarded");
-                return Ok(());
+                return Ok(Received::Handled);
             }
+            Claim::Later => return Ok(Received::Later),
         };
         let (registration, interrupt) = self.running.register(&assignment);
         let outcome = tokio::select! {
             outcome = self.execute(&assignment, interrupt) => outcome,
             never = self.keep_lease(delivery, &assignment, &registration) => match never {},
         };
-        self.record(&assignment, outcome).await
+        self.record(&assignment, outcome).await?;
+        Ok(Received::Handled)
     }
 
     /// Returns only when the outcome is known and every resource of the node is closed.
