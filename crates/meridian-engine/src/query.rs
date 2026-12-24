@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Change Date: one year after this version is published. Change License: Apache-2.0.
 
-use meridian_ir::{redact, Ir, Kind, NodePath};
+use meridian_ir::{mask_fields, redact, sensitive_names, Ir, Kind, NodePath};
 use meridian_types::{ExecutionId, NodeRunKey, TenantId, WorkflowId};
 use serde::Serialize;
 use serde_json::Value;
@@ -336,6 +336,34 @@ impl Engine {
             self.read(Some(input), purged, full, None).await?,
             self.read(output, purged, full, schema.as_ref()).await?,
         ))
+    }
+
+    /// `SEC-010`: the data of a run for an export, when the tenant asked for it. A field that is
+    /// sensitive in the output of one node stays masked in the input of the next ones.
+    pub async fn captured_payloads(
+        &self,
+        tenant: TenantId,
+        key: &NodeRunKey,
+    ) -> Result<Option<(Payload, Payload)>> {
+        if !self.settings(tenant).await?.capture_payloads {
+            return Ok(None);
+        }
+        let mut tx = self.db.tenant(tenant).await?;
+        let schemas: Vec<Value> =
+            sqlx::query_scalar("SELECT manifest -> 'output_schema' FROM wasm_modules")
+                .fetch_all(&mut *tx)
+                .await?;
+        drop(tx);
+        let names: Option<Vec<_>> = schemas.iter().map(sensitive_names).collect();
+        let Some(names) = names.map(|names| names.into_iter().flatten().collect()) else {
+            return Ok(Some((Payload::Withheld, Payload::Withheld)));
+        };
+        let (input, output) = self.node_payloads(tenant, key, true).await?;
+        let mask = |payload| match payload {
+            Payload::Full(value) => Payload::Redacted(mask_fields(&names, &value)),
+            other => other,
+        };
+        Ok(Some((mask(input), mask(output))))
     }
 
     async fn read(

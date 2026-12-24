@@ -22,6 +22,7 @@ meridian-bus = { path = "crates/meridian-bus", version = "0.0.0" }
 meridian-egress = { path = "crates/meridian-egress", version = "0.0.0" }
 meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
 meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
+meridian-observe = { path = "crates/meridian-observe", version = "0.0.0" }
 meridian-runtime = { path = "crates/meridian-runtime", version = "0.0.0" }
 meridian-secrets = { path = "crates/meridian-secrets", version = "0.0.0" }
 meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
@@ -37,7 +38,7 @@ async-nats = { version = "0.53", default-features = false, features = [
     "server_2_10",
     "server_2_11",
 ] }
-axum = "0.8"
+axum = { version = "0.8", features = ["ws"] }
 base64 = "0.23"
 bytes = "1"
 cel = { version = "0.16", default-features = false, features = ["json", "regex"] }
@@ -67,9 +68,11 @@ sqlx = { version = "0.9", default-features = false, features = [
 ] }
 thiserror = "2"
 time = { version = "0.3", features = ["formatting", "parsing", "serde-well-known"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-tungstenite = "0.29"
 tower-http = { version = "0.7", features = ["catch-panic", "limit", "timeout", "trace"] }
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "registry", "std"] }
 wasmtime = { version = "52", default-features = false, features = [
     "async",
     "component-model",

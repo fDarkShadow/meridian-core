@@ -23,6 +23,7 @@
 | [public.role_permissions](public.role_permissions.md) | 3 | MCP-010 to MCP-012: what a role of the identity provider means in this tenant. A role without a row gives nothing. | BASE TABLE |
 | [public.triggers](public.triggers.md) | 11 |  | BASE TABLE |
 | [public.trigger_events](public.trigger_events.md) | 12 | LIFE-026: what a trigger received, stored before the caller gets its answer. | BASE TABLE |
+| [public.export_cursors](public.export_cursors.md) | 4 | OBS-006: last audit entry that each sink has received. An entry can be exported twice, never zero times. | BASE TABLE |
 
 ## Stored procedures and functions
 

@@ -3,6 +3,7 @@
 // Change Date: one year after this version is published. Change License: Apache-2.0.
 
 mod connections;
+mod events;
 mod executions;
 mod signals;
 mod tenant;
@@ -44,7 +45,9 @@ pub fn router(api: Api) -> Router {
         .route("/executions/kill", post(executions::kill_tenant))
         .route("/executions/{id}", get(executions::get))
         .route("/executions/{id}/runs", get(executions::runs))
-        .route("/executions/{id}/payloads", get(executions::payloads))
+        .route("/executions/{id}/payloads", get(executions::payloads).delete(executions::erase))
+        .route("/executions/{id}/events", get(events::execution))
+        .route("/events", get(events::tenant))
         .route("/executions/{id}/cancel", post(executions::cancel))
         .route("/executions/{id}/kill", post(executions::kill))
         .route("/executions/{id}/replay", post(executions::replay))

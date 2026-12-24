@@ -48,6 +48,7 @@ LIFE-026: what a trigger received, stored before the caller gets its answer.
 | trigger_events_pkey | CREATE UNIQUE INDEX trigger_events_pkey ON public.trigger_events USING btree (tenant_id, id) |
 | trigger_events_dedup | CREATE INDEX trigger_events_dedup ON public.trigger_events USING btree (tenant_id, trigger_id, dedup_key, received_at DESC) |
 | trigger_events_pending | CREATE INDEX trigger_events_pending ON public.trigger_events USING btree (retry_at) WHERE (status = 'pending'::trigger_event_status) |
+| trigger_events_age | CREATE INDEX trigger_events_age ON public.trigger_events USING btree (received_at) WHERE (status <> 'pending'::trigger_event_status) |
 
 ## Relations
 
