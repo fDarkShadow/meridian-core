@@ -44,6 +44,7 @@ base64 = "0.23"
 bytes = "1"
 cel = { version = "0.16", default-features = false, features = ["json", "regex"] }
 chacha20poly1305 = "0.11"
+clap = { version = "4", features = ["derive"] }
 croner = { version = "5", default-features = false, features = ["jiff", "std"] }
 futures = "0.3"
 hex = "0.4"
@@ -104,6 +105,6 @@ wasmparser.opt-level = 2
 wasmtime-internal-cranelift.opt-level = 2
 
 [profile.release]
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = true

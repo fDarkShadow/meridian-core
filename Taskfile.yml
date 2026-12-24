@@ -21,6 +21,45 @@ tasks:
       - task: db:up
       - task: build
 
+  dev:init:
+    desc: Write the keys and the configuration of a local engine to .local/.
+    vars:
+      ISSUER: '{{.ISSUER | default "http://localhost:8081/realms/meridian"}}'
+    status:
+      - test -f .local/config.json
+    cmds:
+      - mkdir -p .local
+      - printf '%s' "$DATABASE_URL" > .local/database-url
+      - cargo run -q -p meridian-core -- new-keyring --id local > .local/keyring.json
+      - cargo run -q -p meridian-core -- new-keyring --id local > .local/signal-keys.json
+      - sed 's#@ISSUER@#{{.ISSUER}}#' docker/config.local.json > .local/config.json
+
+  dev:
+    desc: Run every role of the engine locally.
+    deps: ['dev:init']
+    cmds:
+      - '{{.COMPOSE}} up -d postgres nats'
+      - cargo run -p meridian-core -- serve --config .local/config.json
+
+  dev:tenant:
+    desc: 'Create a local tenant. Usage: task dev:tenant -- --name acme --admin-role admin'
+    cmds:
+      - >-
+        cargo run -q -p meridian-core -- create-tenant
+        --owner-database-url-file .local/database-url {{.CLI_ARGS}}
+
+  node:pack:
+    desc: 'Build the component of a node into target/nodes. Usage: task node:pack -- http-request'
+    vars:
+      MODULE: '{{.CLI_ARGS | replace "-" "_"}}'
+    cmds:
+      - cd nodes && cargo build --release --locked --target wasm32-unknown-unknown -p {{.CLI_ARGS}}
+      - mkdir -p target/nodes
+      - >-
+        cargo run -q -p meridian-core -- pack-node
+        nodes/target/wasm32-unknown-unknown/release/{{.MODULE}}.wasm
+        target/nodes/{{.CLI_ARGS}}.wasm
+
   build:
     desc: Build the Rust workspace via moon.
     cmds:

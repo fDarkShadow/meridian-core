@@ -1,0 +1,11 @@
+{
+  "listen": "127.0.0.1:8080",
+  "database": { "url_file": ".local/database-url" },
+  "nats": { "url": "nats://localhost:4222" },
+  "objects": { "type": "directory", "path": ".local/objects" },
+  "keyring_file": ".local/keyring.json",
+  "signal_keys_file": ".local/signal-keys.json",
+  "auth": { "issuers": [{ "issuer": "@ISSUER@", "audience": "meridian" }] },
+  "worker": { "allow_insecure_egress": true },
+  "sinks": [{ "name": "file", "to": { "type": "file", "path": ".local/events.jsonl" } }]
+}

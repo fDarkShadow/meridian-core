@@ -1,4 +1,6 @@
 target/
+**/target/
+.local/
 .git/
 .moon/cache/
 .moon/docker/

@@ -19,3 +19,31 @@ name = "meridian-core"
 path = "src/main.rs"
 
 [dependencies]
+axum.workspace = true
+base64.workspace = true
+clap.workspace = true
+meridian-api.workspace = true
+meridian-auth.workspace = true
+meridian-bus.workspace = true
+meridian-egress.workspace = true
+meridian-engine.workspace = true
+meridian-mcp.workspace = true
+meridian-observe.workspace = true
+meridian-runtime.workspace = true
+meridian-secrets.workspace = true
+meridian-triggers.workspace = true
+meridian-types.workspace = true
+meridian-worker.workspace = true
+object_store.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+wit-component.workspace = true
+
+[dev-dependencies]
+meridian-testkit.workspace = true
+reqwest.workspace = true
