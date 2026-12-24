@@ -83,7 +83,12 @@ jobs:
       - name: SQL tests (db/tests)
         if: steps.migrations.outputs.present == 'true'
         run: for f in db/tests/*.sql; do psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f" || exit 1; done
+      # `services` cannot pass arguments to a container, and JetStream needs one.
+      - name: Start NATS
+        run: docker run -d -p 4222:4222 nats:2 -js
       - run: moon run :test
+        env:
+          NATS_URL: nats://localhost:4222
 
   db-docs:
     name: Schema docs are up to date (tbls)
