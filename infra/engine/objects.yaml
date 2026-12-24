@@ -1,0 +1,99 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# RustFS on three nodes with two disks each. It keeps reading and writing without one of them.
+apiVersion: v1
+kind: Service
+metadata:
+  name: objects
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector: { app.kubernetes.io/name: objects }
+  ports:
+    - { name: s3, port: 9000 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: objects
+spec:
+  serviceName: objects
+  replicas: 3
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: { app.kubernetes.io/name: objects }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: objects }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: { app.kubernetes.io/name: objects }
+      containers:
+        - name: rustfs
+          image: rustfs/rustfs:1.0.7
+          command: ["/usr/bin/rustfs"]
+          env:
+            - name: RUSTFS_VOLUMES
+              value: http://objects-{0...2}.objects:9000/data/{0...1}
+            - { name: RUSTFS_ADDRESS, value: ":9000" }
+            - { name: RUSTFS_CONSOLE_ENABLE, value: "false" }
+            # Empty: the logs go to the standard output, and Vector takes them (DET-006).
+            - { name: RUSTFS_OBS_LOG_DIRECTORY, value: "" }
+            - { name: RUSTFS_OBS_LOGGER_LEVEL, value: info }
+          envFrom:
+            - secretRef: { name: objects }
+          ports:
+            - { name: s3, containerPort: 9000 }
+          readinessProbe:
+            httpGet: { path: /health, port: s3 }
+          livenessProbe:
+            httpGet: { path: /health, port: s3 }
+            initialDelaySeconds: 60
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: disk-0, mountPath: /data/0 }
+            - { name: disk-1, mountPath: /data/1 }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: disk-0
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 50Gi } }
+    - metadata:
+        name: disk-1
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 50Gi } }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: objects
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: objects }

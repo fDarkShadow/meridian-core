@@ -1,0 +1,6 @@
+# ADR 0006. Replace the recipient with the public key of the platform before the first secret.
+# Its private key is in the cluster (secret argocd/sops-age), and offline in two places.
+creation_rules:
+  - path_regex: ^infra/.*\.enc\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1replacewiththepublickeyoftheplatform

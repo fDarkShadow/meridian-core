@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-008: the only way in. Each namespace brings its own names and routes, with a ListenerSet.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      # OVHcloud: the load balancer passes the address of the client (DET-003).
+      loadbalancer.openstack.org/proxy-protocol: "v2"
+  allowedListeners:
+    namespaces:
+      from: Selector
+      selector:
+        matchLabels:
+          meridian.dev/public: "true"
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces: { from: All }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: https-only
+spec:
+  parentRefs:
+    - name: public
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# ADR 0004. Argo CD decrypts the platform secrets with KSOPS and the age key (SEC-005).
+configs:
+  cm:
+    # Users come from the identity provider. The local account only serves the bootstrap.
+    admin.enabled: true
+    kustomize.buildOptions: --enable-alpha-plugins --enable-exec
+    resource.customizations.ignoreDifferences.all: |
+      managedFieldsManagers:
+        - cilium-operator
+  params:
+    server.insecure: true
+  rbac:
+    policy.default: ""
+repoServer:
+  replicas: 2
+  env:
+    - name: SOPS_AGE_KEY_FILE
+      value: /etc/sops/keys.txt
+  volumes:
+    - name: custom-tools
+      emptyDir: {}
+    - name: sops-age
+      secret:
+        secretName: sops-age
+  initContainers:
+    - name: install-ksops
+      image: viaductoss/ksops:v4.5.1
+      command: ["/usr/local/bin/ksops", "install", "--with-kustomize", "/custom-tools"]
+      volumeMounts:
+        - name: custom-tools
+          mountPath: /custom-tools
+  volumeMounts:
+    - name: custom-tools
+      mountPath: /usr/local/bin/kustomize
+      subPath: kustomize
+    - name: custom-tools
+      mountPath: /usr/local/bin/ksops
+      subPath: ksops
+    - name: sops-age
+      mountPath: /etc/sops
+      readOnly: true
+dex:
+  enabled: false
+notifications:
+  enabled: false
