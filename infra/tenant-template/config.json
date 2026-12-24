@@ -16,6 +16,9 @@
   },
   "keyring_file": "/run/secrets/meridian/keyring.json",
   "signal_keys_file": "/run/secrets/meridian/signal-keys.json",
+  "sinks": [
+    { "name": "siem", "to": { "type": "otlp", "endpoint": "http://vector.security:4318/v1/logs" } }
+  ],
   "auth": {
     "issuers": [
       { "issuer": "https://id.meridian.example.com/realms/meridian", "audience": "meridian" }

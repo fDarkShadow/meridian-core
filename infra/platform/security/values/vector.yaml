@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-004. The configuration is in vector.yaml.
+role: Agent
+image:
+  tag: 0.64.0-distroless-libc
+args: ["--config", "/etc/vector/vector.yaml", "--watch-config"]
+existingConfigMaps: [vector]
+dataDir: /var/lib/vector
+podPriorityClassName: system-node-critical
+tolerations:
+  - operator: Exists
+service:
+  ports:
+    - { name: otlp, port: 4318 }
+    - { name: objects, port: 8088 }
+containerPorts:
+  - { name: otlp, containerPort: 4318 }
+  - { name: objects, containerPort: 8088 }
+defaultVolumes:
+  - name: var-log
+    hostPath: { path: /var/log/ }
+defaultVolumeMounts:
+  - { name: var-log, mountPath: /var/log/, readOnly: true }
+extraVolumes:
+  - name: siem
+    secret: { secretName: siem }
+extraVolumeMounts:
+  - { name: siem, mountPath: /etc/siem, readOnly: true }
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { memory: 512Mi }

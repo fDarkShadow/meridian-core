@@ -1,0 +1,253 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-004: on each node, every source becomes the same flat event, and only what has a meaning for
+# security leaves for the SIEM. Its tests are in vector-tests.yaml.
+data_dir: /var/lib/vector
+secret:
+  siem: { type: directory, path: /etc/siem }
+
+sources:
+  tetragon_pods:
+    type: kubernetes_logs
+    extra_label_selector: app.kubernetes.io/name=tetragon
+  postgres_pods:
+    type: kubernetes_logs
+    extra_label_selector: cnpg.io/cluster
+  crowdsec_pods:
+    type: kubernetes_logs
+    extra_label_selector: k8s-app=crowdsec
+  kubernetes_audit:
+    type: file
+    include: [/var/log/kubernetes/audit.log]
+  # The opentelemetry source of Vector only reads protobuf, and the engine sends JSON.
+  engine:
+    type: http_server
+    address: "0.0.0.0:4318"
+    path: /v1/logs
+    decoding: { codec: json }
+  objects:
+    type: http_server
+    address: "0.0.0.0:8088"
+    path: /audit
+    decoding: { codec: json }
+
+transforms:
+  # DET-002
+  tetragon:
+    type: remap
+    inputs: [tetragon_pods]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      line = object!(parse_json!(.message))
+      hook = object!(line.process_kprobe)
+      kind = get!({
+        "engine-programs": "program_blocked",
+        "engine-connections": "connection_blocked",
+        "engine-tracing": "tracing_blocked",
+        "host-files": "host_file_changed",
+        "host-modules": "kernel_module_loaded",
+      }, [string!(hook.policy_name)])
+      if kind == null { abort }
+      . = {
+        "source": "tetragon",
+        "event": kind,
+        "node": line.node_name,
+        "namespace": hook.process.pod.namespace,
+        "pod": hook.process.pod.name,
+        "program": hook.process.binary,
+        "parent": hook.parent.binary,
+        "uid": hook.process.uid,
+        "file": hook.args[0].file_arg.path || hook.args[1].file_arg.path,
+        "address": hook.args[0].sock_arg.daddr,
+        "port": hook.args[0].sock_arg.dport,
+      }
+
+  # DET-006. The engine reads all day, so only its logins are looked at: it names itself.
+  postgres:
+    type: remap
+    inputs: [postgres_pods]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      pod = .kubernetes
+      line = object!(parse_json!(.message))
+      record = object!(line.record)
+      user = string(record.user_name) ?? ""
+      application = string(record.application_name) ?? ""
+      if includes(["postgres", "streaming_replica", "cnpg_pooler_pgbouncer"], user) && record.connection_from == "[local]" { abort }
+      kind = null
+      rows = null
+      if line.logger == "pgaudit" {
+        rows = to_int(record.audit.rows) ?? 0
+        if record.audit.class == "READ" {
+          kind = if rows >= 10000 { "database_mass_read" } else { "database_read" }
+        } else if includes(["ROLE", "DDL"], record.audit.class) {
+          kind = "database_changed"
+        }
+      } else if line.logger == "postgres" {
+        message = string(record.message) ?? ""
+        if starts_with(message, "connection authorized:") {
+          given, err = parse_regex(message, r'application_name=(?P<name>\S+)')
+          application = if err == null { given.name } else { "" }
+          expected = get!({ "meridian_engine": "meridian", "keycloak": "keycloak" }, [user])
+          if expected != null && application != expected {
+            kind = "database_stolen_login"
+          } else if expected == null && user != "streaming_replica" {
+            kind = "database_login"
+          }
+        } else if includes(["28P01", "28000"], record.sql_state_code) {
+          kind = "database_login_refused"
+        }
+      }
+      if kind == null { abort }
+      . = {
+        "source": "postgres",
+        "event": kind,
+        "namespace": pod.pod_namespace,
+        "pod": pod.pod_name,
+        "user": user,
+        "application": application,
+        "address": replace(string(record.connection_from) ?? "", r':\d+$', ""),
+        "command": record.audit.command,
+        "object": record.audit.object_name,
+        "rows": rows,
+      }
+
+  crowdsec:
+    type: remap
+    inputs: [crowdsec_pods]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      found = parse_regex!(string!(.message), r'Ip (?P<address>\S+) performed .(?P<scenario>\S+). \((?P<events>\d+) events')
+      . = {
+        "source": "crowdsec",
+        "event": "address_banned",
+        "address": found.address,
+        "scenario": found.scenario,
+        "events": to_int!(found.events),
+      }
+
+  kubernetes:
+    type: remap
+    inputs: [kubernetes_audit]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      line = object!(parse_json!(.message))
+      user = string!(line.user.username)
+      code = to_int(line.responseStatus.code) ?? 0
+      resource = string(line.objectRef.resource) ?? ""
+      subresource = string(line.objectRef.subresource) ?? ""
+      kind = null
+      if includes(["exec", "attach", "portforward", "ephemeralcontainers"], subresource) {
+        kind = "pod_entered"
+      } else if code == 403 {
+        kind = "cluster_access_refused"
+      } else if !starts_with(user, "system:") {
+        kind = if resource == "secrets" { "secret_accessed" } else { "cluster_changed" }
+      }
+      if kind == null { abort }
+      . = {
+        "source": "kubernetes",
+        "event": kind,
+        "user": user,
+        "address": line.sourceIPs[0],
+        "verb": line.verb,
+        "resource": join!(compact([resource, subresource]), "/"),
+        "namespace": line.objectRef.namespace,
+        "name": line.objectRef.name,
+        "code": code,
+      }
+
+  # DET-001, DET-005: the audit trail holds the alerts of the egress detector too.
+  engine_records:
+    type: remap
+    inputs: [engine]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      records = array!(.resourceLogs[0].scopeLogs[0].logRecords)
+      . = filter(records) -> |_, record| { record.eventName == "meridian.audit" }
+  meridian:
+    type: remap
+    inputs: [engine_records]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      fields = {}
+      for_each(array!(.attributes)) -> |_, field| {
+        name = replace(string(field.key) ?? "", r'^meridian\.(audit\.)?', "")
+        fields = set(fields, [name], field.value.stringValue || field.value.intValue) ?? fields
+      }
+      kind = if fields.action == "egress:anomaly" { "egress_anomaly" } else { "audit" }
+      . = {
+        "source": "meridian",
+        "event": kind,
+        "action": fields.action,
+        "tenant": get(fields, ["tenant.id"]) ?? null,
+        "actor": fields.actor,
+        "resource": fields.resource,
+        "result": fields.result,
+        "motif": fields.motif,
+        "seq": fields.seq,
+        "hash": fields.hash,
+      }
+
+  # DET-006
+  object_reads:
+    type: remap
+    inputs: [objects]
+    drop_on_abort: true
+    drop_on_error: true
+    source: |
+      record = object!(.Records[0])
+      name = string!(record.api.name)
+      if !includes(["s3:GetObject", "s3:ListObjects", "s3:ListObjectsV2"], name) { abort }
+      . = {
+        "source": "objects",
+        "address": record.remotehost,
+        "application": split(string(record.userAgent) ?? "", "/")[0],
+        "bucket": record.api.bucket,
+        "reads": 1,
+      }
+  objects_per_minute:
+    type: reduce
+    inputs: [object_reads]
+    group_by: [address, application, bucket]
+    merge_strategies: { reads: sum }
+    end_every_period_ms: 60000
+    expire_after_ms: 60000
+  object_accesses:
+    type: remap
+    inputs: [objects_per_minute]
+    drop_on_abort: true
+    source: |
+      known = includes(["object_store", "rclone", "aws-cli"], .application)
+      reads = to_int(.reads) ?? 0
+      .event = if !known { "objects_foreign_client" } else if reads >= 5000 { "objects_mass_read" } else { abort }
+
+  events:
+    type: remap
+    inputs: [tetragon, postgres, crowdsec, kubernetes, meridian, object_accesses]
+    source: |
+      .node = .node || get_env_var("VECTOR_SELF_NODE_NAME") ?? ""
+      . = { "timestamp": now(), "meridian": compact(., recursive: false) }
+
+sinks:
+  siem:
+    type: http
+    inputs: [events]
+    uri: https://siem.meridian.example.com:6000/
+    method: post
+    encoding: { codec: json }
+    framing: { method: newline_delimited }
+    compression: gzip
+    auth: { strategy: basic, user: meridian, password: "SECRET[siem.password]" }
+    healthcheck: { enabled: false }
+    batch: { timeout_secs: 5 }
+    # Hours without the SIEM lose nothing.
+    buffer: { type: disk, max_size: 1073741824, when_full: drop_newest }

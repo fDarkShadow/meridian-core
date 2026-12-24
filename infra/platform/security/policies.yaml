@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-002: what the engine never does, so whoever does it is not the engine. The kernel kills the
+# process before the call goes through.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: engine-programs
+spec:
+  podSelector:
+    matchLabels: { meridian.dev/engine: "true" }
+  containerSelector:
+    matchExpressions: [{ key: name, operator: In, values: [meridian] }]
+  kprobes:
+    - call: security_bprm_creds_from_file
+      syscall: false
+      args:
+        - { index: 1, type: file }
+      selectors:
+        - matchArgs:
+            - { index: 1, operator: NotEqual, values: [/app/meridian-core] }
+          matchActions: [{ action: Sigkill }]
+---
+# The stores, the telemetry, HTTPS and the DNS. The network policies say which address.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: engine-connections
+spec:
+  podSelector:
+    matchLabels: { meridian.dev/engine: "true" }
+  containerSelector:
+    matchExpressions: [{ key: name, operator: In, values: [meridian] }]
+  kprobes:
+    - call: tcp_connect
+      syscall: false
+      args:
+        - { index: 0, type: sock }
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: NotDPort
+              values: ["53", "443", "4222", "4318", "5432", "9000"]
+          matchActions: [{ action: Sigkill }]
+---
+# The memory of a worker holds the master key (ADR 0006).
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: engine-tracing
+spec:
+  podSelector:
+    matchLabels: { meridian.dev/engine: "true" }
+  kprobes:
+    - call: security_ptrace_access_check
+      syscall: false
+      selectors:
+        - matchActions: [{ action: Sigkill }]
+---
+# Seen and not blocked: an administrator does it too, rarely.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: host-files
+spec:
+  kprobes:
+    - call: security_file_permission
+      syscall: false
+      args:
+        - { index: 0, type: file }
+        - { index: 1, type: int }
+      selectors:
+        - matchNamespaces:
+            - { namespace: Mnt, operator: In, values: [host_ns] }
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /etc/cron
+                - /etc/kubernetes/
+                - /etc/ld.so.preload
+                - /etc/passwd
+                - /etc/shadow
+                - /etc/ssh/
+                - /etc/sudoers
+                - /etc/systemd/system/
+                - /root/.ssh/
+            - { index: 1, operator: Equal, values: ["2"] }
+---
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: host-modules
+spec:
+  kprobes:
+    - call: security_kernel_read_file
+      syscall: false
+      args:
+        - { index: 0, type: file }
+        - { index: 1, type: int }
+      selectors:
+        - matchArgs:
+            - { index: 1, operator: Equal, values: ["2"] }

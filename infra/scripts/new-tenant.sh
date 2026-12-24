@@ -20,4 +20,6 @@ for file in "$infra"/tenant-template/*; do
   sed "s/@NAME@/$name/g; s/@ID@/$id/g" "$file" > "$directory/$(basename "$file")"
 done
 "$infra/scripts/new-secrets.sh" engine "$directory" || { rm -r "$directory"; exit 1; }
+echo "    - { group: gateway.networking.k8s.io, kind: HTTPRoute, namespace: tenant-$name }" \
+  >> "$infra/platform/security/grant.yaml"
 echo "$id"

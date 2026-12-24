@@ -1,0 +1,177 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# vector test infra/platform/security/vector.yaml infra/platform/security/vector-tests.yaml
+tests:
+  - name: a mass read of a table
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "pgaudit", "msg": "record", "record": {"user_name": "a-person", "application_name": "pg_dump", "connection_from": "10.42.1.9:5555", "audit": {"audit_type": "SESSION", "class": "READ", "command": "COPY", "object_type": "TABLE", "object_name": "public.payloads", "statement": "<not logged>", "rows": "50000"}}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_mass_read" && .user == "a-person" && .address == "10.42.1.9" && .object == "public.payloads" && .rows == 50000'
+  - name: a small read by a person
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "pgaudit", "msg": "record", "record": {"user_name": "a-person", "application_name": "psql", "connection_from": "10.42.1.9:5555", "audit": {"audit_type": "SESSION", "class": "READ", "command": "SELECT", "object_type": "TABLE", "object_name": "public.payloads", "statement": "<not logged>", "rows": "1"}}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_read"'
+  - name: a grant
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "pgaudit", "msg": "record", "record": {"user_name": "a-person", "application_name": "psql", "connection_from": "10.42.1.9:5555", "audit": {"audit_type": "SESSION", "class": "ROLE", "command": "GRANT", "object_type": "TABLE", "object_name": "public.payloads", "statement": "<not logged>", "rows": "0"}}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_changed"'
+  - name: the engine logs in
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "postgres", "msg": "record", "record": {"user_name": "meridian_engine", "application_name": "", "connection_from": "10.42.1.9:5555", "message": "connection authorized: user=meridian_engine database=meridian application_name=meridian SSL enabled"}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    no_outputs_from: [postgres]
+  - name: someone uses the password of the engine
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "postgres", "msg": "record", "record": {"user_name": "meridian_engine", "application_name": "", "connection_from": "10.42.1.9:5555", "message": "connection authorized: user=meridian_engine database=meridian application_name=psql SSL enabled"}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_stolen_login" && .application == "psql"'
+  - name: a login with another account
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "postgres", "msg": "record", "record": {"user_name": "a-person", "application_name": "", "connection_from": "10.42.1.9:5555", "message": "connection authorized: user=a-person database=meridian application_name=psql SSL enabled"}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_login" && .user == "a-person"'
+  - name: a wrong password
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"level": "info", "logger": "postgres", "msg": "record", "record": {"user_name": "meridian_engine", "application_name": "", "connection_from": "10.42.1.9:5555", "message": "password authentication failed", "sql_state_code": "28P01"}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: postgres
+        conditions:
+          - type: vrl
+            source: '.event == "database_login_refused"'
+  - name: the probes of the operator
+    inputs:
+      - insert_at: postgres
+        type: log
+        log_fields:
+          message: '{"logger": "pgaudit", "record": {"user_name": "postgres", "connection_from": "[local]", "audit": {"audit_type": "SESSION", "class": "READ", "command": "SELECT", "object_type": "TABLE", "object_name": "t", "statement": "<not logged>", "rows": "1"}}}'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    no_outputs_from: [postgres]
+  - name: a program in the pod of the engine
+    inputs:
+      - insert_at: tetragon
+        type: log
+        log_fields:
+          message: '{"process_kprobe": {"process": {"binary": "/app/meridian-core", "uid": 65532, "pod": {"namespace": "meridian", "name": "worker-1"}}, "parent": {"binary": "/usr/bin/containerd-shim"}, "function_name": "f", "args": [{"file_arg": {"path": "/bin/sh"}}], "policy_name": "engine-programs"}, "node_name": "n1"}'
+    outputs:
+      - extract_from: tetragon
+        conditions:
+          - type: vrl
+            source: '.event == "program_blocked" && .file == "/bin/sh" && .pod == "worker-1"'
+  - name: a connection of the engine
+    inputs:
+      - insert_at: tetragon
+        type: log
+        log_fields:
+          message: '{"process_kprobe": {"process": {"binary": "/app/meridian-core", "uid": 65532, "pod": {"namespace": "meridian", "name": "worker-1"}}, "parent": {"binary": "/usr/bin/containerd-shim"}, "function_name": "f", "args": [{"sock_arg": {"daddr": "203.0.113.9", "dport": 4444}}], "policy_name": "engine-connections"}, "node_name": "n1"}'
+    outputs:
+      - extract_from: tetragon
+        conditions:
+          - type: vrl
+            source: '.event == "connection_blocked" && .address == "203.0.113.9" && .port == 4444'
+  - name: a banned address
+    inputs:
+      - insert_at: crowdsec
+        type: log
+        log_fields:
+          message: 'time="2026-12-24T01:22:33Z" level=info msg="Ip 203.0.113.4 performed ''meridian/logins'' (11 events over 10s) at 2026-12-24 01:00:10.1 +0000 UTC"'
+          kubernetes.pod_namespace: 'meridian'
+          kubernetes.pod_name: 'postgres-1'
+    outputs:
+      - extract_from: crowdsec
+        conditions:
+          - type: vrl
+            source: '.event == "address_banned" && .address == "203.0.113.4" && .scenario == "meridian/logins" && .events == 11'
+  - name: a shell in a pod
+    inputs:
+      - insert_at: kubernetes
+        type: log
+        log_fields:
+          message: '{"kind": "Event", "verb": "create", "user": {"username": "kubernetes-admin"}, "sourceIPs": ["198.51.100.4"], "objectRef": {"resource": "pods", "subresource": "exec", "namespace": "meridian", "name": "x"}, "responseStatus": {"code": 101}}'
+    outputs:
+      - extract_from: kubernetes
+        conditions:
+          - type: vrl
+            source: '.event == "pod_entered" && .resource == "pods/exec"'
+  - name: a person reads a secret
+    inputs:
+      - insert_at: kubernetes
+        type: log
+        log_fields:
+          message: '{"kind": "Event", "verb": "get", "user": {"username": "kubernetes-admin"}, "sourceIPs": ["198.51.100.4"], "objectRef": {"resource": "secrets", "subresource": null, "namespace": "meridian", "name": "x"}, "responseStatus": {"code": 200}}'
+    outputs:
+      - extract_from: kubernetes
+        conditions:
+          - type: vrl
+            source: '.event == "secret_accessed"'
+  - name: Argo CD reads a secret
+    inputs:
+      - insert_at: kubernetes
+        type: log
+        log_fields:
+          message: '{"kind": "Event", "verb": "get", "user": {"username": "system:serviceaccount:argocd:argocd-application-controller"}, "sourceIPs": ["198.51.100.4"], "objectRef": {"resource": "secrets", "subresource": null, "namespace": "meridian", "name": "x"}, "responseStatus": {"code": 200}}'
+    no_outputs_from: [kubernetes]
+  - name: a refused service account
+    inputs:
+      - insert_at: kubernetes
+        type: log
+        log_fields:
+          message: '{"kind": "Event", "verb": "list", "user": {"username": "system:serviceaccount:meridian:default"}, "sourceIPs": ["198.51.100.4"], "objectRef": {"resource": "secrets", "subresource": null, "namespace": "meridian", "name": "x"}, "responseStatus": {"code": 403}}'
+    outputs:
+      - extract_from: kubernetes
+        conditions:
+          - type: vrl
+            source: '.event == "cluster_access_refused" && .code == 403'

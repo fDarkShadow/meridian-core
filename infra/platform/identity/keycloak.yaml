@@ -9,7 +9,7 @@ metadata:
   name: postgres
 spec:
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
   enableSuperuserAccess: false
   affinity:
     enablePodAntiAffinity: true
@@ -17,12 +17,24 @@ spec:
     topologyKey: kubernetes.io/hostname
   postgresql:
     synchronous: { method: any, number: 1, dataDurability: required }
+    # DET-006, as in infra/engine/postgres.yaml.
+    parameters:
+      log_connections: "on"
+      log_parameter_max_length: "0"
+      pgaudit.log: read, role, ddl
+      pgaudit.log_catalog: "off"
+      pgaudit.log_relation: "on"
+      pgaudit.log_rows: "on"
+      pgaudit.log_statement: "off"
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { cpu: 250m, memory: 512Mi }
   storage: { size: 5Gi }
   bootstrap:
-    initdb: { database: keycloak, owner: keycloak }
+    initdb:
+      database: keycloak
+      owner: keycloak
+      postInitSQL: ["ALTER ROLE keycloak SET pgaudit.log = 'role, ddl'"]
   plugins:
     - name: barman-cloud.cloudnative-pg.io
       isWALArchiver: true
@@ -99,7 +111,7 @@ spec:
             - { name: KC_PROXY_HEADERS, value: xforwarded }
             - { name: KC_HEALTH_ENABLED, value: "true" }
             - { name: KC_DB, value: postgres }
-            - { name: KC_DB_URL, value: "jdbc:postgresql://postgres-rw/keycloak?sslmode=require" }
+            - { name: KC_DB_URL, value: "jdbc:postgresql://postgres-rw/keycloak?sslmode=require&ApplicationName=keycloak" }
             - name: KC_DB_USERNAME
               valueFrom: { secretKeyRef: { name: postgres-app, key: username } }
             - name: KC_DB_PASSWORD
@@ -174,5 +186,12 @@ spec:
     - matches:
         - path: { type: PathPrefix, value: /realms/meridian }
         - path: { type: PathPrefix, value: /resources }
+      filters:
+        # DET-003. The token of the caller stays out of it.
+        - type: ExternalAuth
+          externalAuth:
+            protocol: GRPC
+            backendRef: { name: bouncer, namespace: security, port: 8080 }
+            grpc: { allowedHeaders: [x-envoy-external-address, x-forwarded-for, user-agent] }
       backendRefs:
         - { name: keycloak, port: 80 }

@@ -6,6 +6,7 @@
 //! Each route states the permission it needs; the tenant comes from the token, never from the
 //! request.
 
+mod access;
 mod error;
 mod routes;
 mod state;
