@@ -20,6 +20,7 @@ version = 2
 # Allowlist: permissive licenses compatible with BSL -> Apache-2.0 relicensing (LIC-004).
 allow = [
     "MIT",
+    "MIT-0",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
@@ -31,13 +32,10 @@ allow = [
 ]
 # Anything not explicitly allowed (including GPL/AGPL/LGPL/SSPL-style copyleft) fails CI.
 confidence-threshold = 0.8
-# Our own crates are BUSL-1.1 by design (LIC-001) — that's not a blanket allow for a
-# third-party BUSL dependency (which LIC-008 wants reviewed individually), so it's scoped
-# per-crate here instead of added to `allow`. New internal crates need an entry too.
-exceptions = [
-    { allow = ["BUSL-1.1"], crate = "meridian-core" },
-    { allow = ["BUSL-1.1"], crate = "meridian-types" },
-]
+
+# Our own crates are BUSL-1.1 (LIC-001) and unpublished. A third-party BUSL dependency still fails.
+[licenses.private]
+ignore = true
 
 [bans]
 multiple-versions = "warn"
