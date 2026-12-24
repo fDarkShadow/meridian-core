@@ -15,6 +15,7 @@ mod outbox;
 mod payload;
 mod query;
 mod reconciler;
+mod replay;
 mod settings;
 mod signal;
 mod transition;
@@ -34,5 +35,6 @@ pub use query::{
     VersionRow, WorkflowRow,
 };
 pub use reconciler::{Reconciler, SweepReport};
+pub use replay::ReplayScope;
 pub use settings::TenantSettings;
 pub use signal::{SignalKeys, Signaled};
