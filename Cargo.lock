@@ -1988,6 +1988,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "meridian-mcp"
+version = "0.0.0"
+dependencies = [
+ "aws-lc-rs",
+ "axum",
+ "base64 0.23.1",
+ "hmac",
+ "meridian-api",
+ "meridian-auth",
+ "meridian-bus",
+ "meridian-engine",
+ "meridian-ir",
+ "meridian-runtime",
+ "meridian-secrets",
+ "meridian-testkit",
+ "meridian-triggers",
+ "meridian-types",
+ "object_store",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "thiserror",
+ "time",
+ "tokio",
+ "tower-http 0.7.1",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "meridian-observe"
 version = "0.0.0"
 dependencies = [
@@ -3959,6 +3992,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]
