@@ -83,6 +83,8 @@ pub(crate) struct Transition<'a> {
     pub execution: Execution,
     pub ir: Arc<Ir>,
     pub payloads: Payloads,
+    /// What a replay keeps of the original fan-out (`LIFE-028`).
+    pub kept: Vec<(u32, PayloadRef)>,
     steps: VecDeque<Step>,
     instant_states: u32,
 }
@@ -101,7 +103,8 @@ impl<'a> Transition<'a> {
         payloads: Payloads,
     ) -> Self {
         let steps = VecDeque::new();
-        Self { engine, connection, execution, ir, payloads, steps, instant_states: 0 }
+        let kept = Vec::new();
+        Self { engine, connection, execution, ir, payloads, kept, steps, instant_states: 0 }
     }
 
     pub fn push(&mut self, step: Step) {
@@ -109,8 +112,12 @@ impl<'a> Transition<'a> {
     }
 
     pub fn enter_root(&mut self, input: &Value) {
-        let input_ref = self.payloads.put(input);
         let node = NodePath::new(&*self.ir.start_at);
+        self.enter_at(node, input);
+    }
+
+    pub fn enter_at(&mut self, node: NodePath, input: &Value) {
+        let input_ref = self.payloads.put(input);
         self.push(Step::Enter { node, iteration: 0, input_ref });
     }
 

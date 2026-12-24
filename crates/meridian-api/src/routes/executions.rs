@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::Json;
 use meridian_auth::Permission;
 use meridian_engine::{
-    ExecutionFilter, ExecutionRow, NodeRunRow, Payload, StartRequest, StopScope,
+    ExecutionFilter, ExecutionRow, NodeRunRow, Payload, ReplayScope, StartRequest, StopScope,
 };
 use meridian_types::{ExecutionId, NodeRunKey, WorkflowId};
 use serde::{Deserialize, Serialize};
@@ -149,6 +149,18 @@ pub async fn cancel(
     let principal = &caller.principal;
     let cancelled = api.engine.cancel(principal.tenant, id, &principal.actor).await?;
     Ok(Json(json!({ "cancelled": cancelled })))
+}
+
+pub async fn replay(
+    caller: Caller,
+    State(api): State<Api>,
+    Path(id): Path<ExecutionId>,
+    Json(scope): Json<ReplayScope>,
+) -> Result<(StatusCode, Json<Value>), ApiError> {
+    api.authorize(&caller, Permission::ExecutionReplay, format!("execution:{id}")).await?;
+    let principal = &caller.principal;
+    let replay = api.engine.replay(principal.tenant, id, &scope, &principal.actor).await?;
+    Ok((StatusCode::CREATED, Json(json!({ "id": replay }))))
 }
 
 #[derive(Deserialize)]

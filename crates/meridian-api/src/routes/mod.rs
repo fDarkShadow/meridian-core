@@ -47,6 +47,7 @@ pub fn router(api: Api) -> Router {
         .route("/executions/{id}/payloads", get(executions::payloads))
         .route("/executions/{id}/cancel", post(executions::cancel))
         .route("/executions/{id}/kill", post(executions::kill))
+        .route("/executions/{id}/replay", post(executions::replay))
         .route("/signals", get(signals::list).post(signals::send))
         .route("/signals/token", post(signals::token))
         .route("/connections", get(connections::list))

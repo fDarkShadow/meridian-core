@@ -75,7 +75,7 @@ impl Transition<'_> {
         .bind(references)
         .execute(&mut *self.connection)
         .await?;
-        if total == 0 {
+        if self.keep_children(&run.node).await? == total {
             self.fan_in(&run.node).await?;
             return Ok(());
         }
@@ -83,6 +83,39 @@ impl Transition<'_> {
             self.start_next_child(&run.node, located).await?;
         }
         Ok(())
+    }
+
+    /// Closes the children that a replay does not run again. Returns how many.
+    async fn keep_children(&mut self, fan_out: &NodePath) -> Result<i32> {
+        let kept = std::mem::take(&mut self.kept);
+        let (indexes, outputs): (Vec<i32>, Vec<&str>) =
+            kept.iter().map(|(index, output)| (index.cast_signed(), output.as_str())).unzip();
+        let closed: i32 = sqlx::query_scalar(
+            "WITH closed AS (
+               UPDATE node_runs n SET status = 'done', output_ref = kept.output_ref,
+                      dispatched_at = now(), started_at = now()
+               FROM unnest($3::int[], $4::text[]) AS kept(iteration_index, output_ref)
+               WHERE n.execution_id = $1 AND n.node_id = $2
+                 AND n.iteration_index = kept.iteration_index
+               RETURNING n.iteration_index)
+             SELECT count(*)::int FROM closed",
+        )
+        .bind(self.execution.id.0)
+        .bind(fan_out.as_str())
+        .bind(indexes)
+        .bind(outputs)
+        .fetch_one(&mut *self.connection)
+        .await?;
+        sqlx::query(
+            "UPDATE map_state SET remaining_terminal = remaining_terminal - $3
+             WHERE execution_id = $1 AND node_id = $2",
+        )
+        .bind(self.execution.id.0)
+        .bind(fan_out.as_str())
+        .bind(closed)
+        .execute(&mut *self.connection)
+        .await?;
+        Ok(closed)
     }
 
     fn map_inputs(

@@ -71,6 +71,7 @@ async fn every_route_is_closed_by_default() {
         (Method::GET, format!("/v1/executions/{id}/payloads"), None),
         (Method::POST, format!("/v1/executions/{id}/cancel"), None),
         (Method::POST, format!("/v1/executions/{id}/kill"), Some(motif)),
+        (Method::POST, format!("/v1/executions/{id}/replay"), Some(json!({"scope": "full"}))),
         (Method::GET, "/v1/signals".into(), None),
         (Method::POST, "/v1/signals/token".into(), Some(key)),
         (Method::GET, "/v1/connections".into(), None),
@@ -129,6 +130,11 @@ async fn a_refused_kill_is_audited_and_changes_nothing() {
     let (status, body) = world.ask(Method::POST, &kill, motif).await;
     assert_eq!((status, body), (200, json!({"killed": [execution]})));
     let audit = world.get("/v1/audit").await;
+    let replay = format!("/v1/executions/{execution}/replay");
+    let (status, body) = world.ask(Method::POST, &replay, json!({"scope": "full"})).await;
+    assert_eq!(status, 201, "{body}");
+    let details = world.get(&format!("/v1/executions/{}", body["id"].as_str().unwrap())).await;
+    assert_eq!(details["replay_of"], execution);
     let kills: Vec<_> = audit
         .as_array()
         .unwrap()
