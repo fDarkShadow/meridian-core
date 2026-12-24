@@ -10,6 +10,8 @@ becomes one issue labeled with its domain prefix (e.g. `spec:DAT`) and its phase
 `phase:0`), per the workflow in `spec/CONVENTIONS.md`. Each deliverable is one PR
 (ADR 0001).
 
+`spec/TRACEABILITY.md` says which requirements are met and how each one was verified.
+
 ---
 
 ## Phase 0 — Foundations
@@ -58,7 +60,7 @@ becomes one issue labeled with its domain prefix (e.g. `spec:DAT`) and its phase
 | Tenant hard isolation: full-stack GitOps manifest + quiesce/migration job | INFRA-010, INFRA-014 |
 | Backups & continuity | INFRA-011 |
 | Transactional email | INFRA-012 |
-| Detection: Tetragon, CrowdSec (Hubble parser), Vector→Wazuh, per-tenant egress anomaly | DET-001…DET-008 |
+| Detection: Tetragon, CrowdSec, Vector→Wazuh, per-tenant egress anomaly | DET-001…DET-008 |
 | Licensing/governance controls (apply from the first commit, tracked here for completeness) | LIC-001…LIC-009 |
 
 ---

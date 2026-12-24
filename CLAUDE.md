@@ -138,3 +138,4 @@ Decisions and their reasons are recorded in `docs/adr/`.
 | `spec/09-mcp-auth.md` | MCP as API consumer, OIDC, role→permission mapper (`MCP-*`) |
 | `spec/10-licensing.md` | BSL, CLA, file headers, AI provenance (`LIC-*`) |
 | `spec/11-build-order.md` | Suggested implementation order, phase→requirement traceability, open topics |
+| `spec/TRACEABILITY.md` | The state of every requirement, and how it was verified. A PR that changes one updates it |
