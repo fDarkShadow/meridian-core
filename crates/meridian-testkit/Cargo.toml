@@ -15,6 +15,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+wit-component.workspace = true
 sqlx.workspace = true
 tokio.workspace = true
 uuid.workspace = true

@@ -5,6 +5,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+exclude = ["nodes"]
 
 [workspace.package]
 version = "0.0.0"
@@ -18,6 +19,7 @@ publish = false
 meridian-bus = { path = "crates/meridian-bus", version = "0.0.0" }
 meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
 meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
+meridian-runtime = { path = "crates/meridian-runtime", version = "0.0.0" }
 meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
 meridian-types = { path = "crates/meridian-types", version = "0.0.0" }
 
@@ -51,6 +53,16 @@ thiserror = "2"
 time = { version = "0.3", features = ["formatting", "parsing", "serde-well-known"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
+wasmtime = { version = "52", default-features = false, features = [
+    "async",
+    "component-model",
+    "cranelift",
+    "parallel-compilation",
+    "runtime",
+    "std",
+] }
+wasmtime-wasi = { version = "52", default-features = false, features = ["p2"] }
+wit-component = "0.264"
 uuid = { version = "1", features = ["serde", "v4", "v7"] }
 
 [workspace.lints.rust]
@@ -60,6 +72,14 @@ unsafe_code = "deny"
 all = { level = "deny", priority = -1 }
 unwrap_used = "warn"
 expect_used = "warn"
+
+# Without optimization, compiling a node takes longer than the time limits that the tests check.
+[profile.dev.package]
+cranelift-codegen.opt-level = 2
+cranelift-frontend.opt-level = 2
+regalloc2.opt-level = 2
+wasmparser.opt-level = 2
+wasmtime-internal-cranelift.opt-level = 2
 
 [profile.release]
 lto = true

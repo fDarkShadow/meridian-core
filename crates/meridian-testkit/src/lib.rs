@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Change Date: one year after this version is published. Change License: Apache-2.0.
 
-//! Test support: a migrated, throwaway database per test.
+//! Test support: a migrated, throwaway database per test, and nodes to run.
 
 #![allow(clippy::expect_used)]
+
+mod nodes;
 
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -12,6 +14,8 @@ use std::str::FromStr;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgPool, PgPoolOptions};
 use sqlx::{AssertSqlSafe, Connection, Executor};
 use uuid::Uuid;
+
+pub use nodes::{node, wasi_node};
 
 pub struct TestDb {
     pub options: PgConnectOptions,

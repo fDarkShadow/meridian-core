@@ -36,6 +36,9 @@ jobs:
       - run: echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
       - run: moon run :lint
       - run: moon run :format
+      - name: Lint the nodes
+        working-directory: nodes
+        run: cargo clippy --locked --target wasm32-unknown-unknown -- -D warnings && cargo fmt --check
 
   test:
     name: Test (Postgres 18)
@@ -155,6 +158,7 @@ jobs:
             "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz" \
             | tar -xz --strip-components=1 -C /usr/local/bin --wildcards '*/cargo-deny'
       - run: cargo-deny check
+      - run: cargo-deny --manifest-path nodes/Cargo.toml --config deny.toml check
       - name: BSL header in every source file (LIC-009)
         run: scripts/license-headers.sh
 
