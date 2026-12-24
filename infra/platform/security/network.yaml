@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: bouncer
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: bouncer }
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+  egress:
+    - toEndpoints: [{ matchLabels: { k8s-app: crowdsec } }]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: crowdsec
+spec:
+  endpointSelector:
+    matchLabels: { k8s-app: crowdsec }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/name: bouncer }
+        - matchLabels: { k8s-app: crowdsec }
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: vector
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: vector }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { meridian.dev/engine: "true" }
+          matchExpressions: [{ key: k8s:io.kubernetes.pod.namespace, operator: Exists }]
+      toPorts: [{ ports: [{ port: "4318", protocol: TCP }] }]
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/name: objects }
+          matchExpressions: [{ key: k8s:io.kubernetes.pod.namespace, operator: Exists }]
+      toPorts: [{ ports: [{ port: "8088", protocol: TCP }] }]

@@ -7,13 +7,14 @@ create the machines there, run the bootstrap again and restore the data (`INFRA-
 |---|---|
 | `cluster/` | What exists before Argo CD: kubeadm, the audit policy, the bootstrap |
 | `argocd/` | One `Application` for each part of the platform, and `root.yaml` that applies them |
-| `platform/` | Cilium, the gateway, the identity provider |
+| `platform/` | Cilium, the gateway, the identity provider, the detection |
+| `siem/` | The machine that correlates the alerts, outside the cluster |
 | `engine/` | One complete engine: API, workers, Postgres, NATS, RustFS, network policies |
 | `shared/` | The engine of the tenants that share one, and those tenants |
 | `tenants/` | One directory for each isolated tenant |
 | `components/` | The version that runs, and what an isolated tenant adds |
 | `BACKUPS.md` | What a disaster costs, and the restore |
-| `scripts/` | `new-secrets.sh`, `new-tenant.sh`, and `validate.sh` that the CI runs |
+| `scripts/` | `new-secrets.sh`, `new-tenant.sh`, and `validate.sh` and `test-detection.sh` that the CI runs |
 
 `meridian.example.com`, the bucket `meridian-backups` and the recipient in `.sops.yaml` are
 placeholders to replace before the first deployment.
@@ -38,10 +39,12 @@ placeholders to replace before the first deployment.
    export TEM_USER=… TEM_PASSWORD=…                             # Scaleway TEM: project and key
    infra/scripts/new-secrets.sh engine infra/shared
    infra/scripts/new-secrets.sh identity infra/platform/identity
+   infra/scripts/new-secrets.sh security infra/platform/security
    ```
 
-5. Run `infra/cluster/bootstrap.sh <age private key file>`.
-6. Point the DNS names at the address of the gateway: `kubectl -n gateway get gateway public`.
+5. Install the machine of the SIEM (`siem/README.md`).
+6. Run `infra/cluster/bootstrap.sh <age private key file>`.
+7. Point the DNS names at the address of the gateway: `kubectl -n gateway get gateway public`.
 
 ## Releases
 
@@ -65,7 +68,7 @@ Its users get the attribute `tenant_id` in the identity provider, and one of its
 
 ```bash
 infra/scripts/new-tenant.sh acme   # with the variables of the first deployment
-git add infra/tenants/acme && git commit && git push
+git add infra/tenants/acme infra/platform/security/grant.yaml && git commit && git push
 ```
 
 A tenant that needs machines of its own gets labelled and tainted nodes, and a patch in its
@@ -99,6 +102,28 @@ stopped during the move, and its running executions are killed.
    ```
 
 The source stays frozen and complete. To go back, unfreeze it instead of the target.
+
+## Detection
+
+`platform/security/` watches from four places, and Vector sends what they see to the SIEM:
+
+| Source | Sees | Does |
+|---|---|---|
+| Tetragon (`DET-002`) | The kernel: a program, a connection or a debugger that the engine never uses; changes to the files of the nodes | Kills the process in the pods of the engine |
+| CrowdSec (`DET-003`) | The refusals of the API and the failed logins, with the address of the client | Bans the address at the gateway |
+| Postgres and RustFS (`DET-006`) | Reads and logins that are not those of the engine | Reports |
+| The engine (`DET-001`) | Abnormal egress of a tenant, and the audit trail | Reports, and writes to the operators |
+
+- **First deployment.** Tetragon kills from the start. If a pod of the engine never starts, look
+  for `program_blocked` in the SIEM, and switch the policy to observation:
+  `tetra tracingpolicy set-mode engine-programs monitor`.
+- **The bouncer** is a community project that its author does not call ready for production. The
+  gateway refuses every request when no replica of it answers. To do without it, remove the filter
+  `ExternalAuth` of the three routes.
+- **Unban an address:** `kubectl -n security exec deploy/crowdsec-lapi -- cscli decisions delete --ip <ip>`.
+- **What it does not see.** Someone who has the password of the engine and also gives its
+  application name reads the database without an alert. The network policies leave that possible
+  only from a pod of the engine, where Tetragon lets no other program start.
 
 ## Growth
 

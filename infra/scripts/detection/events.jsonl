@@ -1,0 +1,8 @@
+{"meridian": {"source": "tetragon", "event": "program_blocked", "pod": "worker-1", "file": "/bin/sh"}}
+{"meridian": {"source": "postgres", "event": "database_read", "user": "a-person", "object": "public.t"}}
+{"meridian": {"source": "postgres", "event": "database_mass_read", "user": "a-person", "object": "public.payloads", "rows": 50000, "address": "10.42.1.9"}}
+{"meridian": {"source": "postgres", "event": "database_stolen_login", "user": "meridian_engine", "application": "psql", "address": "10.42.1.9"}}
+{"meridian": {"source": "meridian", "event": "audit", "actor": "a", "action": "workflow:write", "resource": "w"}}
+{"meridian": {"source": "meridian", "event": "egress_anomaly", "tenant": "t1", "motif": "volume"}}
+{"meridian": {"source": "kubernetes", "event": "pod_entered", "user": "kubernetes-admin", "namespace": "meridian", "name": "api-1"}}
+{"meridian": {"source": "crowdsec", "event": "address_banned", "address": "203.0.113.4", "scenario": "meridian/logins"}}

@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: security
+resources:
+  - namespace.yaml
+  - policies.yaml
+  - bouncer.yaml
+  - grant.yaml
+  - network.yaml
+generators:
+  - secrets.yaml
+configMapGenerator:
+  - name: vector
+    files: [vector.yaml]
+    # The chart knows it by this name, and Vector reloads it.
+    options: { disableNameSuffixHash: true }

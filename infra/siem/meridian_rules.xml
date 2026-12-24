@@ -1,0 +1,183 @@
+<!-- SPDX-FileCopyrightText: 2026 Florian Schaal -->
+<!-- SPDX-License-Identifier: BUSL-1.1 -->
+<!-- Change Date: one year after this version is published. Change License: Apache-2.0. -->
+
+<group name="meridian,">
+  <rule id="110000" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="meridian.source">\.+</field>
+    <description>Meridian</description>
+  </rule>
+
+  <rule id="110010" level="0">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^tetragon$</field>
+    <description>tetragon</description>
+  </rule>
+  <rule id="110011" level="14">
+    <if_sid>110010</if_sid>
+    <field name="meridian.event">^program_blocked$</field>
+    <description>A program other than the engine started in $(meridian.pod), and was killed: $(meridian.file)</description>
+    <mitre><id>T1059</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+  <rule id="110012" level="14">
+    <if_sid>110010</if_sid>
+    <field name="meridian.event">^connection_blocked$</field>
+    <description>The engine tried to reach $(meridian.address):$(meridian.port) from $(meridian.pod), and was killed</description>
+    <mitre><id>T1041</id></mitre>
+    <group>data_leaving,</group>
+  </rule>
+  <rule id="110013" level="14">
+    <if_sid>110010</if_sid>
+    <field name="meridian.event">^tracing_blocked$</field>
+    <description>Something read the memory of the engine in $(meridian.pod), and was killed</description>
+    <mitre><id>T1055</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+  <rule id="110014" level="12">
+    <if_sid>110010</if_sid>
+    <field name="meridian.event">^host_file_changed$</field>
+    <description>$(meridian.program) changed $(meridian.file) on $(meridian.node)</description>
+    <mitre><id>T1098</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+  <rule id="110015" level="12">
+    <if_sid>110010</if_sid>
+    <field name="meridian.event">^kernel_module_loaded$</field>
+    <description>$(meridian.program) loaded a kernel module on $(meridian.node): $(meridian.file)</description>
+    <mitre><id>T1547.006</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+
+  <rule id="110030" level="0">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^postgres$</field>
+    <description>postgres</description>
+  </rule>
+  <rule id="110031" level="14">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_stolen_login$</field>
+    <description>$(meridian.application) uses the password of $(meridian.user) from $(meridian.address)</description>
+    <mitre><id>T1078</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+  <rule id="110032" level="13">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_mass_read$</field>
+    <description>$(meridian.user) read $(meridian.rows) rows of $(meridian.object) from $(meridian.address)</description>
+    <mitre><id>T1213</id></mitre>
+    <group>data_leaving,</group>
+  </rule>
+  <rule id="110033" level="5">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_read$</field>
+    <description>$(meridian.user) read $(meridian.object)</description>
+  </rule>
+  <rule id="110034" level="8">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_changed$</field>
+    <description>$(meridian.user) ran $(meridian.command) on $(meridian.object)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+  <rule id="110035" level="5">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_login$</field>
+    <description>$(meridian.user) opened the database from $(meridian.address)</description>
+  </rule>
+  <rule id="110036" level="7">
+    <if_sid>110030</if_sid>
+    <field name="meridian.event">^database_login_refused$</field>
+    <description>The database refused $(meridian.user) from $(meridian.address)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <rule id="110050" level="0">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^crowdsec$</field>
+    <description>crowdsec</description>
+  </rule>
+  <rule id="110051" level="6">
+    <if_sid>110050</if_sid>
+    <field name="meridian.event">^address_banned$</field>
+    <description>$(meridian.address) is banned: $(meridian.scenario)</description>
+    <mitre><id>T1595</id></mitre>
+  </rule>
+
+  <rule id="110060" level="0">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^kubernetes$</field>
+    <description>kubernetes</description>
+  </rule>
+  <rule id="110061" level="12">
+    <if_sid>110060</if_sid>
+    <field name="meridian.event">^pod_entered$</field>
+    <description>$(meridian.user) entered $(meridian.namespace)/$(meridian.name)</description>
+    <mitre><id>T1609</id></mitre>
+    <group>intrusion,</group>
+  </rule>
+  <rule id="110062" level="8">
+    <if_sid>110060</if_sid>
+    <field name="meridian.event">^secret_accessed$</field>
+    <description>$(meridian.user) accessed the secret $(meridian.namespace)/$(meridian.name)</description>
+    <mitre><id>T1552.007</id></mitre>
+  </rule>
+  <rule id="110063" level="5">
+    <if_sid>110060</if_sid>
+    <field name="meridian.event">^cluster_changed$</field>
+    <description>$(meridian.user) changed $(meridian.resource) $(meridian.name)</description>
+  </rule>
+  <rule id="110064" level="7">
+    <if_sid>110060</if_sid>
+    <field name="meridian.event">^cluster_access_refused$</field>
+    <description>The cluster refused $(meridian.verb) on $(meridian.resource) to $(meridian.user)</description>
+    <mitre><id>T1069</id></mitre>
+  </rule>
+
+  <rule id="110080" level="3">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^meridian$</field>
+    <description>Audit of the engine: $(meridian.actor) $(meridian.action) $(meridian.resource)</description>
+  </rule>
+  <rule id="110081" level="12">
+    <if_sid>110080</if_sid>
+    <field name="meridian.event">^egress_anomaly$</field>
+    <description>Abnormal egress of the tenant $(meridian.tenant): $(meridian.motif)</description>
+    <mitre><id>T1567</id></mitre>
+    <group>data_leaving,</group>
+  </rule>
+
+  <rule id="110090" level="0">
+    <if_sid>110000</if_sid>
+    <field name="meridian.source">^objects$</field>
+    <description>objects</description>
+  </rule>
+  <rule id="110091" level="13">
+    <if_sid>110090</if_sid>
+    <field name="meridian.event">^objects_foreign_client$</field>
+    <description>$(meridian.application) read the object store from $(meridian.address)</description>
+    <mitre><id>T1530</id></mitre>
+    <group>data_leaving,</group>
+  </rule>
+  <rule id="110092" level="12">
+    <if_sid>110090</if_sid>
+    <field name="meridian.event">^objects_mass_read$</field>
+    <description>$(meridian.address) read the object store $(meridian.reads) times in a minute</description>
+    <mitre><id>T1530</id></mitre>
+    <group>data_leaving,</group>
+  </rule>
+
+  <!-- One signal can be a mistake. An intrusion followed by data that leaves is an incident. -->
+  <rule id="110100" level="15" frequency="2" timeframe="3600">
+    <if_matched_group>intrusion</if_matched_group>
+    <if_group>data_leaving</if_group>
+    <description>Intrusion, then data that leaves: $(meridian.event)</description>
+    <mitre><id>T1041</id></mitre>
+  </rule>
+  <rule id="110101" level="12" frequency="8" timeframe="120">
+    <if_matched_sid>110036</if_matched_sid>
+    <same_field>meridian.address</same_field>
+    <description>$(meridian.address) guesses the passwords of the database</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+</group>

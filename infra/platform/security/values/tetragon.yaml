@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-002. The policies are in policies.yaml.
+tolerations:
+  - operator: Exists
+priorityClassName: system-node-critical
+export:
+  mode: stdout
+tetragon:
+  # The chart leaves out the events of the nodes and of kube-system: they are half of the point.
+  exportDenyList: ""
+  exportAllowList: '{"event_set":["PROCESS_KPROBE"]}'
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }

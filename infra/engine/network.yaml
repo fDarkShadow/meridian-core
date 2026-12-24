@@ -28,7 +28,7 @@ spec:
         - { port: 53, protocol: UDP }
         - { port: 53, protocol: TCP }
 ---
-# The engine reaches its three stores.
+# The engine reaches its three stores, and Vector for its audit trail (DET-004).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -44,6 +44,10 @@ spec:
       ports: [{ port: 4222 }]
     - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]
       ports: [{ port: 9000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: security } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: vector } }
+      ports: [{ port: 4318 }]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -144,6 +148,10 @@ spec:
   egress:
     - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]
       ports: [{ port: 9000 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: security } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: vector } }
+      ports: [{ port: 8088 }]
 ---
 # Postgres talks to its replicas, to its operator, to the API server, and sends its WAL away.
 apiVersion: cilium.io/v2

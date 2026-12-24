@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-004: the events of the cluster arrive here, and Wazuh reads the files.
+data_dir: /var/lib/vector
+
+secret:
+  siem: { type: directory, path: /etc/siem }
+
+sources:
+  cluster:
+    type: http_server
+    address: "0.0.0.0:6000"
+    auth: { strategy: basic, username: meridian, password: "SECRET[siem.password]" }
+    tls: { enabled: true, crt_file: /etc/siem/tls.crt, key_file: /etc/siem/tls.key }
+    framing: { method: newline_delimited }
+    decoding: { codec: json }
+
+sinks:
+  wazuh:
+    type: file
+    inputs: [cluster]
+    path: /var/ossec/logs/meridian/%Y-%m-%d.json
+    encoding: { codec: json, only_fields: [timestamp, meridian] }

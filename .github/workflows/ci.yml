@@ -232,3 +232,11 @@ jobs:
           chmod +x sops && echo "$PWD" >> "$GITHUB_PATH"
       - name: Build and validate
         run: infra/scripts/validate.sh
+
+  detection:
+    name: Detection rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Replay attacks through CrowdSec, Vector and Wazuh
+        run: infra/scripts/test-detection.sh

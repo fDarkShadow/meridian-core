@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: security
+  labels:
+    # Tetragon and Vector read the nodes.
+    pod-security.kubernetes.io/enforce: privileged

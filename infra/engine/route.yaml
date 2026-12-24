@@ -36,5 +36,12 @@ spec:
     - matches:
         - path: { type: PathPrefix, value: /v1 }
         - path: { type: PathPrefix, value: /answer }
+      filters:
+        # DET-003. The token of the caller stays out of it.
+        - type: ExternalAuth
+          externalAuth:
+            protocol: GRPC
+            backendRef: { name: bouncer, namespace: security, port: 8080 }
+            grpc: { allowedHeaders: [x-envoy-external-address, x-forwarded-for, user-agent] }
       backendRefs:
         - { name: api, port: 80 }

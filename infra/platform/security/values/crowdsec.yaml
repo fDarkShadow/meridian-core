@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-003: reads what the API and the identity provider refuse, and decides who is banned.
+# bouncer.yaml applies the decisions at the gateway.
+container_runtime: containerd
+secrets:
+  externalSecret:
+    name: crowdsec
+    csLapiSecretKey: lapi-secret
+    registrationTokenKey: registration-token
+config:
+  parsers:
+    s01-parse:
+      meridian.yaml: |
+        name: meridian/refusals
+        description: Requests that the API refused
+        filter: >-
+          evt.Parsed.program == 'meridian'
+          && UnmarshalJSON(evt.Parsed.message, evt.Unmarshaled, 'log') in ['', nil]
+          && evt.Unmarshaled.log.body.stringValue == 'refused'
+        onsuccess: next_stage
+        statics:
+          - { meta: service, value: http }
+          - { meta: log_type, value: http_access-log }
+          - meta: source_ip
+            expression: "find(evt.Unmarshaled.log.attributes, #.key == 'client').value.stringValue"
+          - meta: http_verb
+            expression: "find(evt.Unmarshaled.log.attributes, #.key == 'method').value.stringValue"
+          - meta: http_path
+            expression: "find(evt.Unmarshaled.log.attributes, #.key == 'path').value.stringValue"
+          - meta: http_status
+            expression: "find(evt.Unmarshaled.log.attributes, #.key == 'status').value.intValue"
+          - parsed: request
+            expression: evt.Meta.http_path
+      keycloak.yaml: |
+        name: meridian/keycloak
+        description: Failed logins
+        filter: "evt.Parsed.program == 'keycloak'"
+        onsuccess: next_stage
+        grok:
+          pattern: 'type="LOGIN_ERROR".* ipAddress="%{IP:source_ip}", error="%{WORD:error}"'
+          apply_on: message
+        statics:
+          - { meta: service, value: keycloak }
+          - { meta: log_type, value: failed_login }
+          - { meta: source_ip, expression: evt.Parsed.source_ip }
+  scenarios:
+    meridian-credentials.yaml: |
+      type: leaky
+      name: meridian/credentials
+      description: One address tries tokens or signatures
+      filter: "evt.Meta.service == 'http' && evt.Meta.http_status in ['401', '403']"
+      groupby: evt.Meta.source_ip
+      capacity: 20
+      leakspeed: 10s
+      blackhole: 5m
+      labels: { service: http, remediation: true, label: Stolen or guessed credentials }
+    meridian-logins.yaml: |
+      type: leaky
+      name: meridian/logins
+      description: One address tries passwords
+      filter: "evt.Meta.log_type == 'failed_login'"
+      groupby: evt.Meta.source_ip
+      capacity: 10
+      leakspeed: 20s
+      blackhole: 5m
+      labels: { service: keycloak, remediation: true, label: Brute force of the logins }
+    meridian-flood.yaml: |
+      type: leaky
+      name: meridian/flood
+      description: One address goes on after its limits
+      filter: "evt.Meta.service == 'http' && evt.Meta.http_status == '429'"
+      groupby: evt.Meta.source_ip
+      capacity: 200
+      leakspeed: 1s
+      blackhole: 5m
+      labels: { service: http, remediation: true, label: Flood }
+lapi:
+  env:
+    # The addresses of the attackers stay here. Removing this shares them with CrowdSec, and gives
+    # its list of known attackers in exchange.
+    - { name: DISABLE_ONLINE_API, value: "true" }
+    - name: BOUNCER_KEY_gateway
+      valueFrom: { secretKeyRef: { name: crowdsec, key: bouncer-key } }
+agent:
+  env:
+    - { name: COLLECTIONS, value: crowdsecurity/base-http-scenarios }
+    - { name: PARSERS, value: crowdsecurity/cri-logs }
+  acquisition:
+    - { namespace: "*", podName: "api-*", program: meridian }
+    - { namespace: identity, podName: "keycloak-*", program: keycloak }
+  resources:
+    requests: { cpu: 100m, memory: 250Mi }
+    limits: { memory: 250Mi }

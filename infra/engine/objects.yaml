@@ -50,8 +50,13 @@ spec:
               value: http://objects-{0...2}.objects:9000/data/{0...1}
             - { name: RUSTFS_ADDRESS, value: ":9000" }
             - { name: RUSTFS_CONSOLE_ENABLE, value: "false" }
-            # Empty: the logs go to the standard output, and Vector takes them (DET-006).
             - { name: RUSTFS_OBS_LOG_DIRECTORY, value: "" }
+            # DET-006: each access goes to Vector. RustFS refuses a private address without the list.
+            - { name: RUSTFS_AUDIT_ENABLE, value: "true" }
+            - { name: RUSTFS_AUDIT_WEBHOOK_ENABLE_SIEM, value: "on" }
+            - { name: RUSTFS_AUDIT_WEBHOOK_ENDPOINT_SIEM, value: "http://vector.security:8088/audit" }
+            - { name: RUSTFS_AUDIT_WEBHOOK_QUEUE_DIR_SIEM, value: /tmp/audit }
+            - { name: RUSTFS_OUTBOUND_ALLOW_ORIGINS, value: "http://vector.security:8088" }
             - { name: RUSTFS_OBS_LOGGER_LEVEL, value: info }
           envFrom:
             - secretRef: { name: objects }

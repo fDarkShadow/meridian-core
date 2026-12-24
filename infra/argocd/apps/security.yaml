@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# DET-002, DET-003, DET-004
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: security
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/fDarkShadow/meridian-core.git
+    targetRevision: main
+    path: infra/platform/security
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: security
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    # The operator of Tetragon creates the kinds of the policies.
+    retry: { limit: 10 }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

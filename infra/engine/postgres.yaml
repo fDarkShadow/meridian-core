@@ -10,7 +10,8 @@ metadata:
   name: postgres
 spec:
   instances: 3
-  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  # The standard image has pgaudit.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-standard-trixie
   primaryUpdateStrategy: unsupervised
   enableSuperuserAccess: false
   affinity:
@@ -31,6 +32,14 @@ spec:
       log_connections: "on"
       log_disconnections: "on"
       log_min_duration_statement: 5s
+      # INV-007: the parameters are the data of the tenants.
+      log_parameter_max_length: "0"
+      # DET-006: who reads or changes what, without the text of the statements.
+      pgaudit.log: read, role, ddl
+      pgaudit.log_catalog: "off"
+      pgaudit.log_relation: "on"
+      pgaudit.log_rows: "on"
+      pgaudit.log_statement: "off"
   # INFRA-006: requests equal to limits, so the class is Guaranteed.
   resources:
     requests: { cpu: "1", memory: 4Gi }
@@ -49,6 +58,9 @@ spec:
         - CREATE ROLE meridian_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
         - CREATE ROLE meridian_system NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
         - GRANT meridian_app, meridian_system TO meridian_owner
+        # DET-006: the engine reads all day. Its logins are watched instead, and it cannot undo this.
+        - CREATE ROLE meridian_engine NOLOGIN
+        - ALTER ROLE meridian_engine SET pgaudit.log = 'role, ddl'
   managed:
     roles:
       - name: meridian_engine
