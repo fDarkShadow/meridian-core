@@ -15,8 +15,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64.workspace = true
 futures.workspace = true
 hex.workspace = true
+hmac.workspace = true
 meridian-ir.workspace = true
 meridian-types.workspace = true
 object_store.workspace = true

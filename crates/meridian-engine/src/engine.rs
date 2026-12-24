@@ -16,6 +16,7 @@ use sqlx::PgConnection;
 
 use crate::audit::{self, AuditEntry, AuditResult};
 use crate::outbox::Dispatch;
+use crate::signal::SignalKeys;
 use crate::transition::{Execution, Run, Step, Transition};
 use crate::{Db, EngineError, PayloadStore, Result};
 
@@ -23,11 +24,12 @@ use crate::{Db, EngineError, PayloadStore, Result};
 pub struct EngineConfig {
     /// `LIFE-006`: a worker extends its lease by this much at each heartbeat.
     pub lease: Duration,
+    pub signal_keys: SignalKeys,
 }
 
-impl Default for EngineConfig {
-    fn default() -> Self {
-        Self { lease: Duration::from_secs(30) }
+impl EngineConfig {
+    pub fn new(signal_keys: SignalKeys) -> Self {
+        Self { lease: Duration::from_secs(30), signal_keys }
     }
 }
 
@@ -210,7 +212,7 @@ impl Engine {
             cancel_requested: false,
             started_at,
         };
-        Ok(Transition::new(connection, execution, ir, payloads))
+        Ok(Transition::new(self, connection, execution, ir, payloads))
     }
 
     /// The reception guard (`INV-005`), then the lease (`LIFE-002`).
@@ -378,7 +380,7 @@ impl Engine {
             started_at,
         };
         let payloads = crate::payload::Payloads::new(self.payloads.clone(), tenant, id);
-        Ok(Some(Transition::new(connection, execution, ir, payloads)))
+        Ok(Some(Transition::new(self, connection, execution, ir, payloads)))
     }
 
     pub(crate) async fn ir(

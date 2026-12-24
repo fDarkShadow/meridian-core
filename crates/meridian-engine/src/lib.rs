@@ -14,6 +14,7 @@ mod fan_out;
 mod outbox;
 mod payload;
 mod reconciler;
+mod signal;
 mod transition;
 
 pub use audit::{record as record_audit, AuditEntry, AuditResult};
@@ -27,3 +28,4 @@ pub use error::{EngineError, Result};
 pub use outbox::{CancelSignal, Dispatch, Event, Message, StopMode};
 pub use payload::{PayloadRef, PayloadStore};
 pub use reconciler::{Reconciler, SweepReport};
+pub use signal::{SignalKeys, Signaled};

@@ -38,6 +38,7 @@ pub struct SweepReport {
     pub fan_ins: u32,
     pub killed: u32,
     pub item_timeouts: u32,
+    pub expired_signals: u32,
     pub resumed: u32,
     /// Findings that could not be handled. They come back at the next sweep.
     pub errors: u32,
@@ -79,6 +80,7 @@ impl Reconciler {
         self.sweep_leases(&mut report).await?;
         self.sweep_fan_ins(&mut report).await?;
         self.sweep_item_timeouts(&mut report).await?;
+        self.sweep_signals(&mut report).await?;
         self.sweep_due(&mut report).await?;
         Ok(report)
     }
@@ -148,6 +150,21 @@ impl Reconciler {
         Ok(())
     }
 
+    async fn sweep_signals(&self, report: &mut SweepReport) -> Result<()> {
+        let rows: Vec<RunRow> = sqlx::query_as(
+            "SELECT tenant_id, execution_id, node_id, iteration_index, attempt FROM signals
+             WHERE status = 'waiting' AND wait_deadline < now() ORDER BY wait_deadline LIMIT $1",
+        )
+        .bind(BATCH)
+        .fetch_all(&mut *self.engine.db.system().await?)
+        .await?;
+        for row in rows {
+            let result = self.engine.expire_signal(TenantId(row.0), &key(&row)).await;
+            report.count(|r| &mut r.expired_signals, result);
+        }
+        Ok(())
+    }
+
     async fn sweep_due(&self, report: &mut SweepReport) -> Result<()> {
         let rows: Vec<RunRow> = sqlx::query_as(
             "SELECT tenant_id, execution_id, node_id, iteration_index, attempt FROM node_runs
@@ -169,7 +186,7 @@ impl Reconciler {
 }
 
 impl Engine {
-    async fn lock_running<'a>(
+    pub(crate) async fn lock_running<'a>(
         &'a self,
         tx: &'a mut Transaction<'static, Postgres>,
         tenant: TenantId,
