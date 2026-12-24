@@ -44,6 +44,7 @@ impl From<EngineError> for ApiError {
             EngineError::NotFound(_) => Self::new(StatusCode::NOT_FOUND, e.to_string()),
             EngineError::Conflict(message) => Self::new(StatusCode::CONFLICT, message),
             EngineError::LimitReached(_) => Self::new(StatusCode::TOO_MANY_REQUESTS, e.to_string()),
+            EngineError::Frozen => Self::new(StatusCode::LOCKED, e.to_string()),
             EngineError::Invalid(message) => Self::invalid(message),
             _ => Self::internal(&e),
         }

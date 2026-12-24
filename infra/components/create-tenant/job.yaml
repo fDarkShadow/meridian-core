@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: BUSL-1.1
 # Change Date: one year after this version is published. Change License: Apache-2.0.
 
-# One job for each tenant. Running it again only updates the limits of the plan.
+# Running it again only updates the limits of the plan.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: tenant-example
+  name: create-tenant
   annotations:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
@@ -31,10 +31,12 @@ spec:
           args:
             - create-tenant
             - --owner-database-url-file=/run/secrets/owner/uri
-            - --id=0198f000-0000-7000-8000-000000000001
-            - --name=example
+            - --id=$(ID)
+            - --name=$(NAME)
+            - --plan=$(PLAN)
             - --admin-role=admin
-            - --plan=free
+          envFrom:
+            - configMapRef: { name: tenant }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits: { memory: 128Mi }

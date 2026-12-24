@@ -1,0 +1,56 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-010: one directory under infra/tenants is one isolated tenant.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/fDarkShadow/meridian-core.git
+        revision: main
+        directories:
+          - path: infra/tenants/*
+  # Removing a directory by mistake must not delete the data of a tenant.
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: "tenant-{{.path.basename}}"
+    spec:
+      project: tenants
+      source:
+        repoURL: https://github.com/fDarkShadow/meridian-core.git
+        targetRevision: main
+        path: "{{.path.path}}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "tenant-{{.path.basename}}"
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions:
+          - ServerSideApply=true
+        retry: { limit: 10 }
+---
+# A tenant's directory cannot touch anything outside the namespaces of the tenants.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenants
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  sourceRepos: ["https://github.com/fDarkShadow/meridian-core.git"]
+  destinations:
+    - { server: "https://kubernetes.default.svc", namespace: "tenant-*" }
+  clusterResourceWhitelist:
+    - { group: "", kind: Namespace }

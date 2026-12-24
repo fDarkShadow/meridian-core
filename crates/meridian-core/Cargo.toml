@@ -22,6 +22,7 @@ path = "src/main.rs"
 axum.workspace = true
 base64.workspace = true
 clap.workspace = true
+futures.workspace = true
 meridian-api.workspace = true
 meridian-auth.workspace = true
 meridian-bus.workspace = true

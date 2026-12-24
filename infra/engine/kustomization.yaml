@@ -18,9 +18,3 @@ resources:
 configMapGenerator:
   - name: nats
     files: [nats.conf]
-images:
-  # `kustomize edit set image` with the commit to run: the CI tags each image with it.
-  - name: ghcr.io/fdarkshadow/meridian-core/core
-    newTag: unreleased
-  - name: ghcr.io/fdarkshadow/meridian-core/migrations
-    newTag: unreleased

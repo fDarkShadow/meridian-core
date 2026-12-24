@@ -8,7 +8,9 @@ namespace: meridian
 resources:
   - namespace.yaml
   - ../engine
-  - tenants.yaml
+  - tenants/example
+components:
+  - ../components/release
 configMapGenerator:
   - name: engine
     files: [config.json]

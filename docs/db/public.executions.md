@@ -59,6 +59,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | executions_touch | CREATE TRIGGER executions_touch BEFORE UPDATE ON public.executions FOR EACH ROW EXECUTE FUNCTION touch_updated_at() |
+| executions_frozen | CREATE TRIGGER executions_frozen BEFORE INSERT ON public.executions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
 
 ## Relations
 

@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# A little more than what one engine asks for, so that a rolling update still fits.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant
+spec:
+  hard:
+    requests.cpu: "10"
+    requests.memory: 32Gi
+    limits.memory: 56Gi
+    requests.storage: 600Gi
+    persistentvolumeclaims: "16"
+    pods: "40"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: tenant
+spec:
+  limits:
+    - type: Container
+      defaultRequest: { cpu: 50m, memory: 128Mi }
+      default: { memory: 128Mi }

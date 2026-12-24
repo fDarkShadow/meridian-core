@@ -35,6 +35,12 @@ DAT-013: (workflow, version) -> hash. A rollback repoints workflows.current_vers
 | ---- | ---------- |
 | workflow_versions_pkey | CREATE UNIQUE INDEX workflow_versions_pkey ON public.workflow_versions USING btree (tenant_id, workflow_id, version) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| workflow_versions_frozen | CREATE TRIGGER workflow_versions_frozen BEFORE INSERT ON public.workflow_versions FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
+
 ## Relations
 
 ![er](public.workflow_versions.svg)

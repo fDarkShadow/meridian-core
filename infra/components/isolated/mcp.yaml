@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# MCP-002: the MCP server lives in the namespace of its tenant and reaches nothing but the API.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  # A confirmation is only known to the process that asked for it.
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: mcp }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: mcp }
+    spec:
+      terminationGracePeriodSeconds: 35
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mcp
+          image: ghcr.io/fdarkshadow/meridian-core/core
+          args: ["mcp", "--config", "/etc/meridian/mcp.json"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/meridian, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: mcp }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp
+spec:
+  selector: { app.kubernetes.io/name: mcp }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: mcp
+spec:
+  parentRefs:
+    - { group: gateway.networking.k8s.io, kind: ListenerSet, name: public, sectionName: mcp }
+  rules:
+    - matches:
+        - path: { type: PathPrefix, value: /mcp }
+        - path: { type: PathPrefix, value: /.well-known/oauth-protected-resource }
+      backendRefs:
+        - { name: mcp, port: 80 }
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: mcp }
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+  egress:
+    - toEndpoints: [{ matchLabels: { app.kubernetes.io/name: api } }]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-from-mcp
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: api }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: mcp } } }]
+      ports: [{ port: 8080 }]

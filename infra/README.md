@@ -9,8 +9,10 @@ create the machines there, run the bootstrap again and restore the data (`INFRA-
 | `argocd/` | One `Application` for each part of the platform, and `root.yaml` that applies them |
 | `platform/` | Cilium, the gateway, the identity provider |
 | `engine/` | One complete engine: API, workers, Postgres, NATS, RustFS, network policies |
-| `shared/` | The engine of the tenants that share one |
-| `scripts/` | `new-secrets.sh`, and `validate.sh` that the CI runs |
+| `shared/` | The engine of the tenants that share one, and those tenants |
+| `tenants/` | One directory for each isolated tenant |
+| `components/` | The version that runs, and what an isolated tenant adds |
+| `scripts/` | `new-secrets.sh`, `new-tenant.sh`, and `validate.sh` that the CI runs |
 
 `meridian.example.com`, the bucket `meridian-backups` and the recipient in `.sops.yaml` are
 placeholders to replace before the first deployment.
@@ -45,14 +47,56 @@ The CI pushes `core` and `migrations` with the commit as their tag. A release is
 changes both tags, and Argo CD runs the migrations before the new version starts:
 
 ```bash
-cd infra/engine
+cd infra/components/release
 kustomize edit set image ghcr.io/fdarkshadow/meridian-core/{core,migrations}=:<commit>
 ```
 
 ## A tenant on the shared engine
 
-Add its name and its identifier to `shared/tenants.yaml`: a job creates it after the migrations.
+Copy `shared/tenants/example/` with its name and a new identifier, and add the copy to
+`shared/kustomization.yaml`: a job creates the tenant after the migrations.
 Its users get the attribute `tenant_id` in the identity provider, and one of its roles.
+
+## An isolated tenant
+
+`INFRA-010`: its own namespace, network, Postgres, NATS, RustFS, keys, quota and MCP server.
+
+```bash
+infra/scripts/new-tenant.sh acme   # with the OFFSITE_* variables of the first deployment
+git add infra/tenants/acme && git commit && git push
+```
+
+A tenant that needs machines of its own gets labelled and tainted nodes, and a patch in its
+directory that puts its pods there.
+
+## Moving a tenant
+
+`INFRA-014`: from the shared engine to its own, or to another region or provider. The tenant is
+stopped during the move, and its running executions are killed.
+
+1. Create the new place with `new-tenant.sh acme <id of the tenant>`, without
+   `components/create-tenant` in its `kustomization.yaml`.
+2. Write one file for each of the two places. `kubectl port-forward` gives access to Postgres and to
+   the object store, and nothing is written on the way:
+
+   ```json
+   {
+     "owner_database_url_file": "owner-url",
+     "objects": { "type": "s3", "endpoint": "http://localhost:9000", "bucket": "meridian",
+                  "access_key_id_file": "id", "secret_access_key_file": "key", "allow_http": true },
+     "keyring_file": "keyring.json"
+   }
+   ```
+
+3. Freeze, copy, point the DNS name and the users at the new place, then open it:
+
+   ```bash
+   meridian-core freeze-tenant --at from.json --tenant <id> --motif "moves to its own engine"
+   meridian-core move-tenant --from from.json --to to.json --tenant <id>
+   meridian-core unfreeze-tenant --at to.json --tenant <id>
+   ```
+
+The source stays frozen and complete. To go back, unfreeze it instead of the target.
 
 ## Growth
 

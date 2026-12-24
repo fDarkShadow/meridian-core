@@ -36,6 +36,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | secrets_touch | CREATE TRIGGER secrets_touch BEFORE UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION touch_updated_at() |
+| secrets_frozen | CREATE TRIGGER secrets_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.secrets FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
 
 ## Relations
 

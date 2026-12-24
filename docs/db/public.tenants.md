@@ -17,6 +17,7 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 | max_executions_per_day | integer |  | true |  |  | DET-008: executions started in the last 24 hours. |
 | max_map_items | integer |  | true |  |  | DET-008: items of one Map. |
 | max_execution_seconds | integer |  | true |  |  | DET-008: longest life of an execution. |
+| frozen_at | timestamp with time zone |  | true |  |  | INFRA-014: nothing starts and nothing changes for this tenant until the platform unfreezes it. |
 
 ## Constraints
 

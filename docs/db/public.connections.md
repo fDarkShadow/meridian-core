@@ -45,6 +45,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | connections_touch | CREATE TRIGGER connections_touch BEFORE UPDATE ON public.connections FOR EACH ROW EXECUTE FUNCTION touch_updated_at() |
+| connections_frozen | CREATE TRIGGER connections_frozen BEFORE INSERT OR DELETE OR UPDATE ON public.connections FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
 
 ## Relations
 

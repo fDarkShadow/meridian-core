@@ -120,7 +120,9 @@ impl Triggers {
         let mut tx = self.engine.db().system().await?;
         let pending: Vec<(Uuid, Uuid)> = sqlx::query_as(
             "SELECT tenant_id, id FROM trigger_events
-             WHERE status = 'pending' AND retry_at <= now() ORDER BY retry_at LIMIT $1",
+             WHERE status = 'pending' AND retry_at <= now()
+               AND tenant_id NOT IN (SELECT id FROM tenants WHERE frozen_at IS NOT NULL)
+             ORDER BY retry_at LIMIT $1",
         )
         .bind(BATCH)
         .fetch_all(&mut *tx)

@@ -50,6 +50,12 @@ LIFE-026: what a trigger received, stored before the caller gets its answer.
 | trigger_events_pending | CREATE INDEX trigger_events_pending ON public.trigger_events USING btree (retry_at) WHERE (status = 'pending'::trigger_event_status) |
 | trigger_events_age | CREATE INDEX trigger_events_age ON public.trigger_events USING btree (received_at) WHERE (status <> 'pending'::trigger_event_status) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| trigger_events_frozen | CREATE TRIGGER trigger_events_frozen BEFORE INSERT ON public.trigger_events FOR EACH ROW EXECUTE FUNCTION refuse_when_frozen() |
+
 ## Relations
 
 ![er](public.trigger_events.svg)

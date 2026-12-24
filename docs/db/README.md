@@ -5,7 +5,7 @@
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [public.schema_migrations](public.schema_migrations.md) | 1 |  | BASE TABLE |
-| [public.tenants](public.tenants.md) | 9 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
+| [public.tenants](public.tenants.md) | 10 | DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees only its own row. | BASE TABLE |
 | [public.workflow_irs](public.workflow_irs.md) | 4 | DAT-013: compiled IR in canonical JSON, addressed by its hash. | BASE TABLE |
 | [public.workflows](public.workflows.md) | 5 |  | BASE TABLE |
 | [public.workflow_versions](public.workflow_versions.md) | 5 | DAT-013: (workflow, version) -> hash. A rollback repoints workflows.current_version. | BASE TABLE |
@@ -39,6 +39,7 @@
 | public.audit_log_chain | trigger |  | FUNCTION |
 | public.audit_log_is_append_only | trigger |  | FUNCTION |
 | public.audit_first_broken_seq | int8 |  | FUNCTION |
+| public.refuse_when_frozen | trigger |  | FUNCTION |
 
 ## Enums
 

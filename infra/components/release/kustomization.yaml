@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# The version that every engine runs.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+images:
+  # `kustomize edit set image` with the commit to run: the CI tags each image with it.
+  - name: ghcr.io/fdarkshadow/meridian-core/core
+    newTag: unreleased
+  - name: ghcr.io/fdarkshadow/meridian-core/migrations
+    newTag: unreleased

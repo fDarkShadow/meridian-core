@@ -1,0 +1,6 @@
+{
+  "tenant": "@ID@",
+  "api_url": "http://api",
+  "public_url": "https://mcp.@NAME@.meridian.example.com",
+  "authorization_servers": ["https://id.meridian.example.com/realms/meridian"]
+}
