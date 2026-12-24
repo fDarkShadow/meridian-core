@@ -20,6 +20,7 @@ pub async fn me(caller: Caller) -> Json<Value> {
     Json(json!({
         "tenant": principal.tenant,
         "actor": principal.actor.to_string(),
+        "agent": principal.is_agent(),
         "permissions": principal.permissions,
     }))
 }
