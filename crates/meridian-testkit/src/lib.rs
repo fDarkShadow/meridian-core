@@ -6,6 +6,7 @@
 
 #![allow(clippy::expect_used)]
 
+mod idp;
 mod nodes;
 
 use std::path::PathBuf;
@@ -15,6 +16,7 @@ use sqlx::postgres::{PgConnectOptions, PgConnection, PgPool, PgPoolOptions};
 use sqlx::{AssertSqlSafe, Connection, Executor};
 use uuid::Uuid;
 
+pub use idp::{IdentityProvider, AUDIENCE};
 pub use nodes::{node, wasi_node};
 
 pub struct TestDb {

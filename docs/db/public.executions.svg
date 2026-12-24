@@ -77,26 +77,32 @@
 <!-- public.tenants -->
 <g id="node5" class="node">
 <title>public.tenants</title>
-<polygon fill="#efefef" stroke="none" points="114.21,-166.4 114.21,-202 363.99,-202 363.99,-166.4 114.21,-166.4"/>
-<polygon fill="none" stroke="black" points="114.21,-166.4 114.21,-202 363.99,-202 363.99,-166.4 114.21,-166.4"/>
-<text text-anchor="start" x="126.62" y="-179.8" font-family="Arial Bold" font-size="18.00">public.tenants</text>
-<text text-anchor="start" x="227.09" y="-179.8" font-family="Arial" font-size="14.00">    </text>
-<text text-anchor="start" x="258.21" y="-179.8" font-family="Arial" font-size="14.00" fill="#666666">[BASE TABLE]</text>
+<polygon fill="#efefef" stroke="none" points="114.21,-197.2 114.21,-232.8 363.99,-232.8 363.99,-197.2 114.21,-197.2"/>
+<polygon fill="none" stroke="black" points="114.21,-197.2 114.21,-232.8 363.99,-232.8 363.99,-197.2 114.21,-197.2"/>
+<text text-anchor="start" x="126.62" y="-210.6" font-family="Arial Bold" font-size="18.00">public.tenants</text>
+<text text-anchor="start" x="227.09" y="-210.6" font-family="Arial" font-size="14.00">    </text>
+<text text-anchor="start" x="258.21" y="-210.6" font-family="Arial" font-size="14.00" fill="#666666">[BASE TABLE]</text>
+<polygon fill="none" stroke="black" points="114.21,-166.4 114.21,-197.2 363.99,-197.2 363.99,-166.4 114.21,-166.4"/>
+<text text-anchor="start" x="121.21" y="-178.6" font-family="Arial" font-size="14.00">id </text>
+<text text-anchor="start" x="136" y="-178.6" font-family="Arial" font-size="14.00" fill="#666666">[uuid]</text>
 <polygon fill="none" stroke="black" points="114.21,-135.6 114.21,-166.4 363.99,-166.4 363.99,-135.6 114.21,-135.6"/>
-<text text-anchor="start" x="121.21" y="-147.8" font-family="Arial" font-size="14.00">id </text>
-<text text-anchor="start" x="136" y="-147.8" font-family="Arial" font-size="14.00" fill="#666666">[uuid]</text>
+<text text-anchor="start" x="121.21" y="-147.8" font-family="Arial" font-size="14.00">name </text>
+<text text-anchor="start" x="160.12" y="-147.8" font-family="Arial" font-size="14.00" fill="#666666">[text]</text>
 <polygon fill="none" stroke="black" points="114.21,-104.8 114.21,-135.6 363.99,-135.6 363.99,-104.8 114.21,-104.8"/>
-<text text-anchor="start" x="121.21" y="-117" font-family="Arial" font-size="14.00">name </text>
-<text text-anchor="start" x="160.12" y="-117" font-family="Arial" font-size="14.00" fill="#666666">[text]</text>
+<text text-anchor="start" x="121.21" y="-117" font-family="Arial" font-size="14.00">created_at </text>
+<text text-anchor="start" x="191.26" y="-117" font-family="Arial" font-size="14.00" fill="#666666">[timestamp with time zone]</text>
 <polygon fill="none" stroke="black" points="114.21,-74 114.21,-104.8 363.99,-104.8 363.99,-74 114.21,-74"/>
-<text text-anchor="start" x="121.21" y="-86.2" font-family="Arial" font-size="14.00">created_at </text>
-<text text-anchor="start" x="191.26" y="-86.2" font-family="Arial" font-size="14.00" fill="#666666">[timestamp with time zone]</text>
+<text text-anchor="start" x="121.21" y="-86.2" font-family="Arial" font-size="14.00">capture_payloads </text>
+<text text-anchor="start" x="235.63" y="-86.2" font-family="Arial" font-size="14.00" fill="#666666">[boolean]</text>
+<polygon fill="none" stroke="black" points="114.21,-43.2 114.21,-74 363.99,-74 363.99,-43.2 114.21,-43.2"/>
+<text text-anchor="start" x="121.21" y="-55.4" font-family="Arial" font-size="14.00">agent_payloads </text>
+<text text-anchor="start" x="223.97" y="-55.4" font-family="Arial" font-size="14.00" fill="#666666">[boolean]</text>
 </g>
 <!-- public.executions&#45;&gt;public.tenants -->
 <g id="edge5" class="edge">
 <title>public.executions:tenant_id&#45;&gt;public.tenants:id</title>
-<path fill="none" stroke="black" d="M443.83,-800.62C385.17,-744.94 434.85,-151 364.99,-151"/>
-<polygon fill="black" stroke="black" points="443.84,-800.63 451.18,-808.78 448.73,-802.78 452.69,-804.53 452.69,-804.53 452.69,-804.53 448.73,-802.78 454.81,-800.55 443.84,-800.63"/>
+<path fill="none" stroke="black" d="M443.9,-800.49C388.13,-745.45 431.49,-181.8 364.99,-181.8"/>
+<polygon fill="black" stroke="black" points="443.91,-800.49 451.12,-808.75 448.76,-802.72 452.69,-804.52 452.69,-804.52 452.69,-804.52 448.76,-802.72 454.87,-800.57 443.91,-800.49"/>
 <text text-anchor="start" x="206.22" y="-788.8" font-family="Arial" font-size="10.00">FOREIGN KEY (tenant_id) REFERENCES tenants(id)</text>
 </g>
 <!-- public.workflow_irs -->

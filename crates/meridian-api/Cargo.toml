@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+[package]
+name = "meridian-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+base64.workspace = true
+meridian-auth.workspace = true
+meridian-engine.workspace = true
+meridian-ir.workspace = true
+meridian-runtime.workspace = true
+meridian-secrets.workspace = true
+meridian-types.workspace = true
+meridian-worker.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+meridian-testkit.workspace = true
+object_store.workspace = true
+reqwest.workspace = true
+sqlx.workspace = true
