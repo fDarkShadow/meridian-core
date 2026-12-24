@@ -6,6 +6,8 @@ use meridian_types::{ExecutionId, NodeRunKey, TenantId, WorkflowId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
+use uuid::Uuid;
 
 use crate::Result;
 
@@ -17,12 +19,29 @@ pub enum Message {
     Dispatch(Dispatch),
     Cancel(CancelSignal),
     Event(Event),
+    Schedule(ScheduleWindow),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dispatch {
     pub tenant_id: TenantId,
     pub key: NodeRunKey,
+}
+
+/// `LIFE-029`: a schedule is due. Postgres says so as well, until the window is claimed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleWindow {
+    pub tenant_id: TenantId,
+    pub schedule_id: Uuid,
+    #[serde(with = "time::serde::timestamp")]
+    pub window: OffsetDateTime,
+}
+
+impl ScheduleWindow {
+    /// The same for every announcement of the window.
+    pub fn message_id(&self) -> String {
+        format!("{}@{}", self.schedule_id, self.window.unix_timestamp())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -72,6 +91,7 @@ impl Message {
             Self::Dispatch(m) => m.tenant_id,
             Self::Cancel(m) => m.tenant_id,
             Self::Event(m) => m.tenant_id,
+            Self::Schedule(m) => m.tenant_id,
         }
     }
 
@@ -88,6 +108,7 @@ impl Message {
                 }
                 subject
             }
+            Self::Schedule(m) => format!("schedules.{}", m.tenant_id),
             Self::Event(m) => format!("events.{}.{}", m.tenant_id, m.execution_id),
         }
     }

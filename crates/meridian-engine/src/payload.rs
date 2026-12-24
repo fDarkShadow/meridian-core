@@ -11,6 +11,7 @@ use meridian_types::{ExecutionId, TenantId};
 use object_store::path::Path;
 use object_store::{ObjectStore, ObjectStoreExt};
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::{EngineError, ModuleRecord, Result};
 
@@ -54,6 +55,19 @@ impl PayloadStore {
     pub async fn get(&self, reference: &PayloadRef) -> Result<Value> {
         let bytes = self.0.get(&reference.path()).await?.bytes().await?;
         Ok(serde_json::from_slice(&bytes)?)
+    }
+
+    /// Stores what a trigger received, before any execution exists for it.
+    pub async fn put_event(
+        &self,
+        tenant: TenantId,
+        event: Uuid,
+        value: &Value,
+    ) -> Result<PayloadRef> {
+        let mut payloads = Payloads::new(self.clone(), tenant, ExecutionId(event));
+        let reference = payloads.put(value);
+        payloads.flush().await?;
+        Ok(reference)
     }
 
     pub(crate) async fn put_module(&self, reference: &str, wasm: Vec<u8>) -> Result<()> {

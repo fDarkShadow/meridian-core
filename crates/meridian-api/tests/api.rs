@@ -80,6 +80,14 @@ async fn every_route_is_closed_by_default() {
             Some(json!({"auth": {"type": "none"}, "egress_scope": []})),
         ),
         (Method::DELETE, "/v1/connections/a".into(), None),
+        (Method::GET, "/v1/triggers".into(), None),
+        (
+            Method::PUT,
+            "/v1/triggers/a".into(),
+            Some(json!({"workflow_id": id, "config": {"kind": "schedule", "cron": ""}})),
+        ),
+        (Method::DELETE, "/v1/triggers/a".into(), None),
+        (Method::GET, "/v1/triggers/a/events".into(), None),
         (Method::GET, "/v1/audit".into(), None),
         (Method::GET, "/v1/audit/verify".into(), None),
         (Method::GET, "/v1/roles".into(), None),
@@ -182,6 +190,32 @@ async fn a_sensitive_field_is_masked_for_most_readers() {
     assert_eq!(body["output"]["value"]["city"], "Lyon");
     assert!(!body.to_string().contains("123"), "{body}");
     assert_eq!(world.get(&path).await["output"]["value"], output);
+}
+
+/// LIFE-026
+#[tokio::test]
+async fn a_provider_calls_a_webhook_without_an_account() {
+    let world = World::new().await;
+    let workflow = world.deploy("w", waiting()).await;
+    let signature = json!({"type": "token", "header": "X-Token"});
+    let body = json!({
+        "workflow_id": workflow, "secret": "a long enough secret",
+        "config": {"kind": "webhook", "signature": signature},
+    });
+    let (status, trigger) = world.ask(Method::PUT, "/v1/triggers/hook", body).await;
+    assert_eq!(status, 200, "{trigger}");
+    assert!(!trigger.to_string().contains("secret"));
+
+    let url =
+        format!("{}/v1/hooks/{}/{}", world.url, world.tenant, trigger["id"].as_str().unwrap());
+    let call = async |token: &str| {
+        let request = reqwest::Client::new().post(&url).header("x-token", token).body("{}");
+        request.send().await.unwrap().status().as_u16()
+    };
+    assert_eq!(call("wrong").await, 403);
+    assert_eq!(call("a long enough secret").await, 200);
+    let events = world.get("/v1/triggers/hook/events").await;
+    assert_eq!((events.as_array().unwrap().len(), &events[0]["status"]), (1, &json!("pending")));
 }
 
 /// SEC-001

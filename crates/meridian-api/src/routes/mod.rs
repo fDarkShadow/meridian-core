@@ -6,6 +6,7 @@ mod connections;
 mod executions;
 mod signals;
 mod tenant;
+mod triggers;
 mod workflows;
 
 use std::time::Duration;
@@ -21,6 +22,7 @@ use tower_http::trace::TraceLayer;
 use crate::Api;
 
 const MAX_BODY_BYTES: usize = 4 << 20;
+const MAX_HOOK_BYTES: usize = 1 << 20;
 const MAX_NODE_BYTES: usize = 64 << 20;
 const TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -49,6 +51,13 @@ pub fn router(api: Api) -> Router {
         .route("/signals/token", post(signals::token))
         .route("/connections", get(connections::list))
         .route("/connections/{name}", put(connections::put).delete(connections::delete))
+        .route("/triggers", get(triggers::list))
+        .route("/triggers/{name}", put(triggers::put).delete(triggers::delete))
+        .route("/triggers/{name}/events", get(triggers::events))
+        .route(
+            "/hooks/{tenant}/{id}",
+            post(triggers::receive).layer(DefaultBodyLimit::max(MAX_HOOK_BYTES)),
+        )
         .route("/audit", get(tenant::audit))
         .route("/audit/verify", get(tenant::verify_audit))
         .route("/roles", get(tenant::roles))

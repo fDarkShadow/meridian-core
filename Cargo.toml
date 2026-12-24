@@ -25,6 +25,7 @@ meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
 meridian-runtime = { path = "crates/meridian-runtime", version = "0.0.0" }
 meridian-secrets = { path = "crates/meridian-secrets", version = "0.0.0" }
 meridian-testkit = { path = "crates/meridian-testkit", version = "0.0.0" }
+meridian-triggers = { path = "crates/meridian-triggers", version = "0.0.0" }
 meridian-types = { path = "crates/meridian-types", version = "0.0.0" }
 meridian-worker = { path = "crates/meridian-worker", version = "0.0.0" }
 
@@ -41,9 +42,11 @@ base64 = "0.23"
 bytes = "1"
 cel = { version = "0.16", default-features = false, features = ["json", "regex"] }
 chacha20poly1305 = "0.11"
+croner = { version = "5", default-features = false, features = ["jiff", "std"] }
 futures = "0.3"
 hex = "0.4"
 hmac = "0.13"
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 jsonschema = { version = "0.67", default-features = false }
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 object_store = { version = "0.14", default-features = false, features = ["aws", "fs"] }

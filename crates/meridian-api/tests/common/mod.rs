@@ -11,6 +11,7 @@ use meridian_engine::{Db, Engine, EngineConfig, PayloadStore, SignalKeys};
 use meridian_runtime::Runtime;
 use meridian_secrets::{Connections, Keyring, PostgresSecrets};
 use meridian_testkit::{IdentityProvider, TestDb, AUDIENCE};
+use meridian_triggers::Triggers;
 use meridian_types::{Actor, Secret, TenantId};
 use object_store::memory::InMemory;
 use reqwest::Method;
@@ -51,6 +52,7 @@ impl World {
         let config: AuthConfig = serde_json::from_value(config).unwrap();
         let secrets = PostgresSecrets::new(db.clone(), Keyring::parse(KEYRING).unwrap());
         let api = Api {
+            triggers: Triggers::new(engine.clone(), secrets.clone()),
             engine,
             authenticator: Authenticator::new(config, roles.clone()).unwrap(),
             roles,

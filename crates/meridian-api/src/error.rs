@@ -8,6 +8,7 @@ use axum::Json;
 use meridian_auth::AuthError;
 use meridian_engine::EngineError;
 use meridian_secrets::SecretError;
+use meridian_triggers::TriggerError;
 use serde_json::json;
 use tracing::error;
 
@@ -55,6 +56,18 @@ impl From<SecretError> for ApiError {
             SecretError::Invalid(message) => Self::invalid(message),
             SecretError::Engine(e) => e.into(),
             SecretError::Decrypt => Self::internal(&e),
+        }
+    }
+}
+
+impl From<TriggerError> for ApiError {
+    fn from(e: TriggerError) -> Self {
+        match e {
+            TriggerError::Invalid(message) => Self::invalid(message),
+            TriggerError::Refused => Self::new(StatusCode::FORBIDDEN, e.to_string()),
+            TriggerError::Engine(e) => e.into(),
+            TriggerError::Secret(e) => e.into(),
+            TriggerError::Bus(_) => Self::internal(&e),
         }
     }
 }

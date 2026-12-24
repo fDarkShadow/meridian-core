@@ -9,7 +9,7 @@ use async_nats::jetstream::stream::{Config, RetentionPolicy};
 use async_nats::jetstream::{self, message::PublishMessage};
 use async_nats::ConnectOptions;
 use futures::{Stream, StreamExt};
-use meridian_engine::{CancelSignal, EngineError, Event, Message};
+use meridian_engine::{CancelSignal, EngineError, Event, Message, ScheduleWindow};
 use meridian_types::{ExecutionId, Secret, TenantId};
 use serde_json::Value;
 use thiserror::Error;
@@ -109,7 +109,16 @@ impl Bus {
             num_replicas: replicas,
             ..Config::default()
         };
-        for stream in [dispatch, notifications] {
+        let schedules = Config {
+            name: self.schedules_stream(),
+            subjects: vec![self.subject("schedules.>")],
+            retention: RetentionPolicy::WorkQueue,
+            max_age: NOTIFICATION_AGE,
+            duplicate_window: DUPLICATE_WINDOW,
+            num_replicas: replicas,
+            ..Config::default()
+        };
+        for stream in [dispatch, notifications, schedules] {
             self.jetstream.create_or_update_stream(stream).await.map_err(BusError::nats)?;
         }
         Ok(())
@@ -117,6 +126,20 @@ impl Bus {
 
     pub(crate) fn dispatch_stream(&self) -> String {
         format!("{}-dispatch", self.prefix)
+    }
+
+    pub(crate) fn schedules_stream(&self) -> String {
+        format!("{}-schedules", self.prefix)
+    }
+
+    /// `LIFE-029`: announces a window as often as needed. The identity of the message makes
+    /// the repetitions harmless.
+    pub async fn announce(&self, window: ScheduleWindow) -> Result<()> {
+        let message = Message::Schedule(window);
+        let payload = serde_json::to_value(&message).map_err(BusError::nats)?;
+        let ack = self.publish(&message.subject(), &window.message_id(), &payload).await?;
+        ack.await.map_err(BusError::nats)?;
+        Ok(())
     }
 
     pub(crate) fn subject(&self, suffix: &str) -> String {

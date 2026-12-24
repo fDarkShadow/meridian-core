@@ -27,7 +27,7 @@ pub use engine::{
     Assignment, Claim, Engine, EngineConfig, Failure, Heartbeat, Outcome, Recorded, StartRequest,
 };
 pub use error::{EngineError, Result};
-pub use outbox::{CancelSignal, Dispatch, Event, Message, StopMode};
+pub use outbox::{CancelSignal, Dispatch, Event, Message, ScheduleWindow, StopMode};
 pub use payload::{PayloadRef, PayloadStore};
 pub use query::{
     AuditRow, ExecutionFilter, ExecutionRow, NodeRunRow, NodeTypeRow, Payload, SignalRow,
