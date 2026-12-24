@@ -5,13 +5,14 @@
 
 # Generates the secrets of an engine or of the identity provider, and encrypts them for the
 # recipient of .sops.yaml. Nothing is written in clear.
-# Usage: OFFSITE_ACCESS_KEY_ID=… OFFSITE_SECRET_ACCESS_KEY=… new-secrets.sh engine|identity <dir>
-#        The identity provider also needs TEM_USER and TEM_PASSWORD.
+# Usage: new-secrets.sh engine|identity <dir>, with these variables:
+#        OFFSITE_ACCESS_KEY_ID and OFFSITE_SECRET_ACCESS_KEY, for the bucket of the backups
+#        TEM_PASSWORD, a secret key that can send emails, and TEM_USER, the project it belongs to
 set -euo pipefail
 
 kind=${1:?engine or identity}
 target=${2:?the directory of the kustomization}/secrets.enc.yaml
-: "${OFFSITE_ACCESS_KEY_ID:?}" "${OFFSITE_SECRET_ACCESS_KEY:?}"
+: "${OFFSITE_ACCESS_KEY_ID:?}" "${OFFSITE_SECRET_ACCESS_KEY:?}" "${TEM_USER:?}" "${TEM_PASSWORD:?}"
 [ ! -e "$target" ] || { echo "$target exists. Change it with: sops $target" >&2; exit 1; }
 
 password() { openssl rand -hex 24; }
@@ -41,6 +42,7 @@ engine() {
   secret engine Opaque \
     database-url "postgres://meridian_engine:$database@postgres-rw/meridian?sslmode=verify-full&sslrootcert=/run/secrets/meridian/postgres-ca.crt" \
     nats-password "$nats" s3-access-key-id "$s3_id" s3-secret-access-key "$s3_key" \
+    tem-secret-key "$TEM_PASSWORD" \
     keyring.json "$(keyring)" signal-keys.json "$(keyring)"
 }
 
@@ -48,7 +50,7 @@ identity() {
   offsite
   secret keycloak Opaque \
     KC_BOOTSTRAP_ADMIN_USERNAME admin KC_BOOTSTRAP_ADMIN_PASSWORD "$(password)" \
-    TEM_USER "${TEM_USER:?}" TEM_PASSWORD "${TEM_PASSWORD:?}"
+    TEM_USER "$TEM_USER" TEM_PASSWORD "$TEM_PASSWORD"
 }
 
 case $kind in engine | identity) ;; *) echo "engine or identity" >&2; exit 1 ;; esac

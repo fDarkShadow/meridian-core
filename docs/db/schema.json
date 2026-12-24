@@ -1851,6 +1851,12 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "nullable": true,
+          "comment": "What the person who answers reads."
         }
       ],
       "indexes": [
@@ -3987,6 +3993,11 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "emailed_at",
+          "type": "timestamp with time zone",
+          "nullable": true
         }
       ],
       "indexes": [
@@ -3999,6 +4010,14 @@
             "kind",
             "host",
             "period"
+          ]
+        },
+        {
+          "name": "egress_alerts_not_emailed",
+          "def": "CREATE INDEX egress_alerts_not_emailed ON public.egress_alerts USING btree (created_at) WHERE (emailed_at IS NULL)",
+          "table": "public.egress_alerts",
+          "columns": [
+            "created_at"
           ]
         }
       ],
@@ -4097,6 +4116,238 @@
             "kind",
             "host",
             "period"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.emails",
+      "type": "BASE TABLE",
+      "comment": "INFRA-012: who is asked to answer a signal. Written with the signal. The link is not here: it is computed when the email leaves.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "node_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "iteration_index",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "attempt",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "recipient",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "email_status",
+          "nullable": false,
+          "default": "'pending'::email_status"
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "error",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "emails_pkey",
+          "def": "CREATE UNIQUE INDEX emails_pkey ON public.emails USING btree (execution_id, node_id, iteration_index, attempt, recipient)",
+          "table": "public.emails",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt",
+            "recipient"
+          ]
+        },
+        {
+          "name": "emails_pending",
+          "def": "CREATE INDEX emails_pending ON public.emails USING btree (retry_at) WHERE (status = 'pending'::email_status)",
+          "table": "public.emails",
+          "columns": [
+            "retry_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "emails_attempt_not_null",
+          "type": "n",
+          "def": "NOT NULL attempt",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "attempt"
+          ]
+        },
+        {
+          "name": "emails_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "emails_execution_id_not_null",
+          "type": "n",
+          "def": "NOT NULL execution_id",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "execution_id"
+          ]
+        },
+        {
+          "name": "emails_iteration_index_not_null",
+          "type": "n",
+          "def": "NOT NULL iteration_index",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "iteration_index"
+          ]
+        },
+        {
+          "name": "emails_node_id_not_null",
+          "type": "n",
+          "def": "NOT NULL node_id",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "node_id"
+          ]
+        },
+        {
+          "name": "emails_recipient_not_null",
+          "type": "n",
+          "def": "NOT NULL recipient",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "recipient"
+          ]
+        },
+        {
+          "name": "emails_retry_at_not_null",
+          "type": "n",
+          "def": "NOT NULL retry_at",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "retry_at"
+          ]
+        },
+        {
+          "name": "emails_retry_count_not_null",
+          "type": "n",
+          "def": "NOT NULL retry_count",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "retry_count"
+          ]
+        },
+        {
+          "name": "emails_status_not_null",
+          "type": "n",
+          "def": "NOT NULL status",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "emails_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "emails_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.emails",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "emails_tenant_id_execution_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)",
+          "table": "public.emails",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "execution_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "emails_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (execution_id, node_id, iteration_index, attempt, recipient)",
+          "table": "public.emails",
+          "referenced_table": "",
+          "columns": [
+            "execution_id",
+            "node_id",
+            "iteration_index",
+            "attempt",
+            "recipient"
           ]
         }
       ]
@@ -4559,6 +4810,34 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.emails",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.emails",
+      "columns": [
+        "tenant_id",
+        "execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)"
     }
   ],
   "functions": [
@@ -4675,6 +4954,14 @@
       "values": [
         "pending",
         "started",
+        "failed"
+      ]
+    },
+    {
+      "name": "public.email_status",
+      "values": [
+        "pending",
+        "sent",
         "failed"
       ]
     }

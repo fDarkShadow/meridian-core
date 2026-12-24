@@ -4,7 +4,7 @@
 # Change Date: one year after this version is published. Change License: Apache-2.0.
 
 # Writes the directory of an isolated tenant (INFRA-010). Commit it: Argo CD does the rest.
-# Usage: OFFSITE_ACCESS_KEY_ID=… OFFSITE_SECRET_ACCESS_KEY=… new-tenant.sh <name> [<tenant id>]
+# Usage: new-tenant.sh <name> [<tenant id>], with the variables of new-secrets.sh
 #        The id is that of a tenant that moves from another engine.
 set -euo pipefail
 

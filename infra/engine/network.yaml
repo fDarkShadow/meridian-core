@@ -52,7 +52,7 @@ metadata:
 spec:
   podSelector:
     matchExpressions:
-      - { key: app.kubernetes.io/name, operator: In, values: [migrate, bucket, create-tenant] }
+      - { key: app.kubernetes.io/name, operator: In, values: [migrate, bucket, create-tenant, mirror] }
   policyTypes: [Egress]
   egress:
     - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
@@ -69,6 +69,23 @@ metadata:
 spec:
   podSelector:
     matchLabels: { app.kubernetes.io/name: worker }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports: [{ port: 443 }]
+---
+# The emails go to Scaleway (ADR 0005) and the copies of the objects to the offsite bucket.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: providers
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [control, mirror] }
   policyTypes: [Egress]
   egress:
     - to:
@@ -122,6 +139,7 @@ spec:
         - podSelector: { matchLabels: { meridian.dev/engine: "true" } }
         - podSelector: { matchLabels: { app.kubernetes.io/name: objects } }
         - podSelector: { matchLabels: { app.kubernetes.io/name: bucket } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: mirror } }
       ports: [{ port: 9000 }]
   egress:
     - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]

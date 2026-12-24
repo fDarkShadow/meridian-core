@@ -32,6 +32,7 @@ const SWEEP_EVERY: Duration = Duration::from_secs(5);
 const REDISPATCH_AFTER: Duration = Duration::from_secs(60);
 const SCHEDULE_EVERY: Duration = Duration::from_secs(1);
 const EXPORT_EVERY: Duration = Duration::from_secs(5);
+const MAIL_EVERY: Duration = Duration::from_secs(5);
 const COUNT_EVERY: Duration = Duration::from_secs(15);
 const DETECT_EVERY: Duration = Duration::from_secs(300);
 const CLEAN_EVERY: Duration = Duration::from_secs(600);
@@ -125,6 +126,17 @@ pub async fn serve(config: Config, roles: &[Role]) -> Result<()> {
                 let (exporter, bus) = (Exporter::new(engine.clone(), sinks), bus.clone());
                 tasks.spawn(async move {
                     exporter.run(&bus, EXPORT_EVERY, stop).await;
+                    Ok(())
+                });
+            }
+            Role::Mailer => {
+                let Some(email) = &config.email else {
+                    info!("there is no `email` in the configuration, so no email is sent");
+                    continue;
+                };
+                let mailer = email.mailer(engine.clone())?;
+                tasks.spawn(async move {
+                    mailer.run(MAIL_EVERY, stop).await;
                     Ok(())
                 });
             }

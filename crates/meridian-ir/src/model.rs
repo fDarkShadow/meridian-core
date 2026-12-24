@@ -268,6 +268,12 @@ pub struct SignalWait {
     /// JSON Schema of the accepted payload.
     #[serde(default = "any_payload")]
     pub payload_shape: Value,
+    /// Email addresses that receive a link to answer (`INFRA-012`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notify: Vec<String>,
+    /// What the person who answers reads. It is part of the definition and never holds data.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 fn any_payload() -> Value {

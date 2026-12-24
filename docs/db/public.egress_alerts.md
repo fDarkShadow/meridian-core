@@ -15,6 +15,7 @@ DET-001: anomalies found against the past of the same tenant. One row per kind a
 | observed | bigint |  | false |  |  |  |
 | expected | bigint |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
+| emailed_at | timestamp with time zone |  | true |  |  |  |
 
 ## Constraints
 
@@ -35,6 +36,7 @@ DET-001: anomalies found against the past of the same tenant. One row per kind a
 | Name | Definition |
 | ---- | ---------- |
 | egress_alerts_pkey | CREATE UNIQUE INDEX egress_alerts_pkey ON public.egress_alerts USING btree (tenant_id, kind, host, period) |
+| egress_alerts_not_emailed | CREATE INDEX egress_alerts_not_emailed ON public.egress_alerts USING btree (created_at) WHERE (emailed_at IS NULL) |
 
 ## Relations
 

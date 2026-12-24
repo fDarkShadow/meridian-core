@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-011: Postgres archives itself, and this copies the objects its rows refer to. An object is
+# written before the row that names it, and never changes: the copy that started at T holds
+# everything that a database restored to T refers to. That time is in `objects-synced-at`.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mirror
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: mirror }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: rclone
+              image: rclone/rclone:1.74.2
+              command: ["/bin/sh", "-ec"]
+              args:
+                - |
+                  started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+                  rclone copy --ignore-existing --fast-list --transfers 16 \
+                    source:meridian "offsite:$DESTINATION/objects"
+                  printf '%s' "$started" | rclone rcat "offsite:$DESTINATION/objects-synced-at"
+              env:
+                - { name: DESTINATION, value: set-by-each-environment }
+                - { name: HOME, value: /tmp }
+                - { name: RCLONE_CONFIG_SOURCE_TYPE, value: s3 }
+                - { name: RCLONE_CONFIG_SOURCE_PROVIDER, value: Other }
+                - { name: RCLONE_CONFIG_SOURCE_ENDPOINT, value: "http://objects:9000" }
+                - name: RCLONE_CONFIG_SOURCE_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: objects, key: RUSTFS_ACCESS_KEY } }
+                - name: RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: objects, key: RUSTFS_SECRET_KEY } }
+                - { name: RCLONE_CONFIG_OFFSITE_TYPE, value: s3 }
+                - { name: RCLONE_CONFIG_OFFSITE_PROVIDER, value: Scaleway }
+                - { name: RCLONE_CONFIG_OFFSITE_ENDPOINT, value: s3.fr-par.scw.cloud }
+                - { name: RCLONE_CONFIG_OFFSITE_REGION, value: fr-par }
+                - { name: RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET, value: "true" }
+                - name: RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID
+                  valueFrom: { secretKeyRef: { name: offsite, key: access-key-id } }
+                - name: RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY
+                  valueFrom: { secretKeyRef: { name: offsite, key: secret-access-key } }
+              resources:
+                requests: { cpu: 100m, memory: 512Mi }
+                limits: { memory: 512Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              volumeMounts:
+                - { name: tmp, mountPath: /tmp }
+          volumes:
+            - name: tmp
+              emptyDir: {}

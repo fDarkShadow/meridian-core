@@ -13,7 +13,7 @@
 | [public.executions](public.executions.md) | 16 |  | BASE TABLE |
 | [public.node_runs](public.node_runs.md) | 20 |  | BASE TABLE |
 | [public.map_state](public.map_state.md) | 8 | DAT-006: one row per Map or Parallel. The CAS on fan_in_status elects the only aggregator. | BASE TABLE |
-| [public.signals](public.signals.md) | 10 | DAT-010: the token is never stored. It is recomputed from this row and the signing key. | BASE TABLE |
+| [public.signals](public.signals.md) | 11 | DAT-010: the token is never stored. It is recomputed from this row and the signing key. | BASE TABLE |
 | [public.connections](public.connections.md) | 9 |  | BASE TABLE |
 | [public.audit_heads](public.audit_heads.md) | 3 | OBS-002: last link of each tenant's chain. Its row lock serializes audit inserts per tenant. | BASE TABLE |
 | [public.audit_log](public.audit_log.md) | 12 | DAT-008: append-only, hash-chained per tenant, written in the transaction of the audited action. | BASE TABLE |
@@ -25,7 +25,8 @@
 | [public.trigger_events](public.trigger_events.md) | 12 | LIFE-026: what a trigger received, stored before the caller gets its answer. | BASE TABLE |
 | [public.export_cursors](public.export_cursors.md) | 4 | OBS-006: last audit entry that each sink has received. An entry can be exported twice, never zero times. | BASE TABLE |
 | [public.egress_usage](public.egress_usage.md) | 6 | DET-001: what the nodes of a tenant sent through the host. Best effort: a crash loses the last seconds. | BASE TABLE |
-| [public.egress_alerts](public.egress_alerts.md) | 7 | DET-001: anomalies found against the past of the same tenant. One row per kind and period. The audit log carries each of them to the sinks. | BASE TABLE |
+| [public.egress_alerts](public.egress_alerts.md) | 8 | DET-001: anomalies found against the past of the same tenant. One row per kind and period. The audit log carries each of them to the sinks. | BASE TABLE |
+| [public.emails](public.emails.md) | 11 | INFRA-012: who is asked to answer a signal. Written with the signal. The link is not here: it is computed when the email leaves. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -52,6 +53,7 @@
 | public.signal_status | waiting, signaled, expired |
 | public.trigger_kind | webhook, schedule |
 | public.trigger_event_status | pending, started, failed |
+| public.email_status | pending, sent, failed |
 
 ## Relations
 

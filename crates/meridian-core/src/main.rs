@@ -90,6 +90,12 @@ enum Command {
         #[arg(long)]
         tenant: uuid::Uuid,
     },
+    /// Looks for references to objects that are missing, after a restore. Prints them, and fails
+    /// when there is one.
+    CheckObjects {
+        #[arg(long)]
+        config: PathBuf,
+    },
     /// Wraps the keys of the tenants with the newest key of the keyring.
     RotateKeys {
         #[arg(long)]
@@ -140,6 +146,7 @@ async fn run(command: Command) -> Result<()> {
             println!("{}", from.move_tenant(&to, TenantId(tenant)).await?);
             Ok(())
         }
+        Command::CheckObjects { config } => admin::check_objects(&config::read(&config)?).await,
         Command::RotateKeys { config } => {
             println!("{}", admin::rotate_keys(&config::read(&config)?).await?);
             Ok(())

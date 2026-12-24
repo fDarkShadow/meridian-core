@@ -23,3 +23,8 @@ patches:
   - target: { kind: ObjectStore, name: offsite }
     patch: |
       - { op: replace, path: /spec/configuration/destinationPath, value: "s3://meridian-backups/shared" }
+  - target: { kind: CronJob, name: mirror }
+    patch: |
+      - op: replace
+        path: /spec/jobTemplate/spec/template/spec/containers/0/env/0/value
+        value: meridian-backups/shared

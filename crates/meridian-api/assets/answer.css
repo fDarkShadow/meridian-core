@@ -1,0 +1,14 @@
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; padding: 2rem 1rem; }
+main { max-width: 34rem; margin: 0 auto; }
+h1 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.quiet { opacity: .7; font-size: .9rem; }
+.error { color: light-dark(#b00020, #ff8a8a); }
+label { display: block; margin: 1rem 0; }
+input:not([type=checkbox]), textarea, select {
+  box-sizing: border-box; width: 100%; padding: .5rem; margin-top: .25rem; font: inherit;
+}
+textarea { min-height: 6rem; }
+.buttons { display: flex; gap: .75rem; margin-top: 1.5rem; }
+button { flex: 1; padding: .75rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }

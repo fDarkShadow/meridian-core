@@ -22,6 +22,7 @@ meridian-bus = { path = "crates/meridian-bus", version = "0.0.0" }
 meridian-egress = { path = "crates/meridian-egress", version = "0.0.0" }
 meridian-engine = { path = "crates/meridian-engine", version = "0.0.0" }
 meridian-ir = { path = "crates/meridian-ir", version = "0.0.0" }
+meridian-mail = { path = "crates/meridian-mail", version = "0.0.0" }
 meridian-mcp = { path = "crates/meridian-mcp", version = "0.0.0" }
 meridian-observe = { path = "crates/meridian-observe", version = "0.0.0" }
 meridian-runtime = { path = "crates/meridian-runtime", version = "0.0.0" }

@@ -85,6 +85,14 @@ impl PayloadStore {
         Ok(wasm.into())
     }
 
+    pub(crate) async fn exists(&self, reference: &PayloadRef) -> Result<bool> {
+        match self.0.head(&reference.path()).await {
+            Ok(_) => Ok(true),
+            Err(object_store::Error::NotFound { .. }) => Ok(false),
+            Err(e) => Err(e.into()),
+        }
+    }
+
     pub async fn purge(&self, tenant: TenantId, execution: ExecutionId) -> Result<()> {
         let prefix = Path::from(prefix(tenant, execution));
         let objects = self.0.list(Some(&prefix)).map_ok(|object| object.location).boxed();

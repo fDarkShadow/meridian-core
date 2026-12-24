@@ -53,6 +53,7 @@ pub fn router(api: Api) -> Router {
         .route("/executions/{id}/replay", post(executions::replay))
         .route("/signals", get(signals::list).post(signals::send))
         .route("/signals/token", post(signals::token))
+        .route("/signals/question", post(signals::question))
         .route("/connections", get(connections::list))
         .route("/connections/{name}", put(connections::put).delete(connections::delete))
         .route("/triggers", get(triggers::list))
@@ -70,6 +71,9 @@ pub fn router(api: Api) -> Router {
         .route("/me", get(tenant::me));
     Router::new()
         .nest("/v1", v1)
+        .route("/answer", get(signals::page))
+        .route("/answer/page.js", get(signals::script))
+        .route("/answer/page.css", get(signals::style))
         .route("/healthz", get(|| async { "ok" }))
         .route("/readyz", get(tenant::ready))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))

@@ -330,3 +330,25 @@ async fn old_data_is_purged_and_the_history_stays() {
     assert_eq!(world.output(recent).await, json!({"n": 2}));
     assert_eq!(world.engine.first_broken_audit_entry(world.tenant).await.unwrap(), None);
 }
+
+/// INFRA-011
+#[tokio::test]
+async fn a_lost_object_is_found() {
+    let world = World::new().await;
+    let id = world.start(&single(task(json!({}))), json!({"a": 1})).await;
+    let kept = world.start(&single(task(json!({}))), json!({"a": 1})).await;
+    let missing = async || {
+        let mut missing = world.engine.missing_objects().await.unwrap();
+        // The node type of these tests has no component.
+        missing.retain(|(_, reference)| reference != "obj:modules/a");
+        missing
+    };
+    assert_eq!(missing().await, []);
+    world.engine.payloads().purge(world.tenant, id).await.unwrap();
+    let missing = missing().await;
+    assert!(!missing.is_empty());
+    for (tenant, reference) in missing {
+        assert_eq!(tenant, world.tenant);
+        assert!(reference.contains(&id.to_string()) && !reference.contains(&kept.to_string()));
+    }
+}

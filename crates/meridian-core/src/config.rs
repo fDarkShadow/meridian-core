@@ -11,6 +11,7 @@ use clap::ValueEnum;
 use meridian_auth::AuthConfig;
 use meridian_bus::{Bus, BusConfig};
 use meridian_engine::{Db, Engine, EngineConfig, PayloadStore, SignalKeys};
+use meridian_mail::{Mailer, MailerConfig, TemConfig, TemSender};
 use meridian_observe::{FileSink, ObjectSink, OtlpSink, Sink, SyslogSink};
 use meridian_secrets::{Keyring, PostgresSecrets};
 use meridian_types::Secret;
@@ -41,6 +42,8 @@ pub enum Role {
     Triggers,
     /// Sends the audit log and the events to the sinks.
     Exporter,
+    /// Sends the emails.
+    Mailer,
     /// Looks for abnormal outgoing calls.
     Detector,
     /// Deletes old payloads and what the relay has published.
@@ -66,6 +69,42 @@ pub struct Config {
     pub retention: Retention,
     #[serde(default)]
     pub sinks: Vec<SinkConfig>,
+    /// Without it, nobody is notified: the API still gives the links.
+    #[serde(default)]
+    pub email: Option<EmailConfig>,
+}
+
+/// `INFRA-012`: Scaleway Transactional Email.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EmailConfig {
+    #[serde(default = "default_email_endpoint")]
+    endpoint: String,
+    project_id: String,
+    secret_key_file: PathBuf,
+    from: String,
+    /// The page `/answer` of the control API, as people reach it.
+    answer_url: String,
+    /// Who hears about abnormal egress.
+    #[serde(default)]
+    operators: Vec<String>,
+}
+
+fn default_email_endpoint() -> String {
+    "https://api.scaleway.com/transactional-email/v1alpha1/regions/fr-par/emails".into()
+}
+
+impl EmailConfig {
+    pub fn mailer(&self, engine: Engine) -> Result<Mailer> {
+        let sender = TemSender::new(TemConfig {
+            endpoint: self.endpoint.clone(),
+            project_id: self.project_id.clone(),
+            secret_key: read_secret(&self.secret_key_file)?,
+            from: self.from.clone(),
+        })?;
+        let (answer_url, operators) = (self.answer_url.clone(), self.operators.clone());
+        Ok(Mailer::new(engine, Arc::new(sender), MailerConfig { answer_url, operators }))
+    }
 }
 
 #[derive(Debug, Deserialize)]

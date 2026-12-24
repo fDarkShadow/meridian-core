@@ -35,5 +35,6 @@ spec:
   rules:
     - matches:
         - path: { type: PathPrefix, value: /v1 }
+        - path: { type: PathPrefix, value: /answer }
       backendRefs:
         - { name: api, port: 80 }

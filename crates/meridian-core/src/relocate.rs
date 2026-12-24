@@ -32,7 +32,7 @@ const COPIES: usize = 8;
 
 /// Every table that belongs to a tenant, in the order of the foreign keys. The outbox stays: it is
 /// empty once the tenant is quiet.
-const TABLES: [(&str, &str); 19] = [
+const TABLES: [(&str, &str); 20] = [
     ("workflow_irs", "hash"),
     ("workflows", "id"),
     ("workflow_versions", "workflow_id, version"),
@@ -46,6 +46,7 @@ const TABLES: [(&str, &str); 19] = [
     ("node_runs", "execution_id, node_id, iteration_index, attempt"),
     ("map_state", "execution_id, node_id"),
     ("signals", "execution_id, node_id, iteration_index, attempt"),
+    ("emails", "execution_id, node_id, iteration_index, attempt, recipient"),
     ("triggers", "id"),
     ("trigger_events", "id"),
     ("export_cursors", "sink"),
