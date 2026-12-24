@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-007: one encrypted network, and one implementation of it.
+kubeProxyReplacement: true
+k8sServiceHost: api.cluster.internal
+k8sServicePort: 6443
+ipam:
+  operator:
+    clusterPoolIPv4PodCIDRList: ["10.42.0.0/16"]
+encryption:
+  enabled: true
+  type: wireguard
+  nodeEncryption: true
+# INFRA-008
+gatewayAPI:
+  enabled: true
+  enableAlpn: true
+  # DET-003: the load balancer announces the address of the client with the PROXY protocol.
+  enableProxyProtocol: true
+  externalTrafficPolicy: Local
+hubble:
+  relay:
+    enabled: true
+# INFRA-006
+priorityClassName: system-node-critical
+operator:
+  replicas: 2
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi

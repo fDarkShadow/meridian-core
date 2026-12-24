@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-003
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: default
+  source:
+    repoURL: ghcr.io/cloudnative-pg/charts
+    chart: cloudnative-pg
+    targetRevision: 0.30.0
+    helm:
+      valuesObject:
+        replicaCount: 2
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

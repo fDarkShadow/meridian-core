@@ -205,8 +205,30 @@ jobs:
       - name: Build and push
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/bake-action@v7
+        env:
+          TAG: ${{ github.sha }}
         with:
           files: docker-bake.hcl
           push: true
-          set: |
-            *.tags=ghcr.io/fdarkshadow/meridian-core/core:${{ github.sha }}
+
+  infra:
+    name: Kubernetes manifests
+    runs-on: ubuntu-latest
+    env:
+      KUSTOMIZE: https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz
+      KUBECONFORM: https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+      KSOPS: https://github.com/viaduct-ai/kustomize-sops/releases/download/v4.5.1/ksops_4.5.1_Linux_x86_64.tar.gz
+      SOPS: https://github.com/getsops/sops/releases/download/v3.13.3/sops-v3.13.3.linux.amd64
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the tools
+        run: |
+          sudo apt-get install -y --no-install-recommends age
+          mkdir -p "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          for tool in "$KUSTOMIZE" "$KUBECONFORM" "$KSOPS"; do curl -fsSLO "$tool"; done
+          curl -fsSL -o sops "$SOPS"
+          sha256sum -c "$GITHUB_WORKSPACE/infra/scripts/tools.sha256"
+          for archive in *.tar.gz; do tar xzf "$archive"; done
+          chmod +x sops && echo "$PWD" >> "$GITHUB_PATH"
+      - name: Build and validate
+        run: infra/scripts/validate.sh

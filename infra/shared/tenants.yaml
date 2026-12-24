@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# One job for each tenant. Running it again only updates the limits of the plan.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tenant-example
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  backoffLimit: 20
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: create-tenant }
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: create-tenant
+          image: ghcr.io/fdarkshadow/meridian-core/core
+          args:
+            - create-tenant
+            - --owner-database-url-file=/run/secrets/owner/uri
+            - --id=0198f000-0000-7000-8000-000000000001
+            - --name=example
+            - --admin-role=admin
+            - --plan=free
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: owner, mountPath: /run/secrets/owner, readOnly: true }
+      volumes:
+        - name: owner
+          secret: { secretName: postgres-app, defaultMode: 0440 }

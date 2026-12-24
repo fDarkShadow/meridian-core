@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-009: everything is closed, then each flow is opened by name.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: kube-system }
+          podSelector:
+            matchLabels: { k8s-app: kube-dns }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+---
+# The engine reaches its three stores.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: engine
+spec:
+  podSelector:
+    matchLabels: { meridian.dev/engine: "true" }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: nats } } }]
+      ports: [{ port: 4222 }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]
+      ports: [{ port: 9000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [migrate, bucket, create-tenant] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: postgres } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]
+      ports: [{ port: 9000 }]
+---
+# The nodes call the outside through the worker, and only the public Internet over HTTPS. The host
+# checks the scope of each call before that (PROTO-004).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: worker-outside
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: worker }
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16]
+      ports: [{ port: 443 }]
+---
+# The gateway calls the API, and the API reads the keys of the identity provider.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: api }
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+  egress:
+    - toEntities: [world, ingress]
+      toPorts: [{ ports: [{ port: "443", protocol: TCP }] }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nats
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: nats }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { meridian.dev/engine: "true" } } }]
+      ports: [{ port: 4222 }]
+    - from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: nats } } }]
+      ports: [{ port: 6222 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: nats } } }]
+      ports: [{ port: 6222 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: objects
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: objects }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { meridian.dev/engine: "true" } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: objects } }
+        - podSelector: { matchLabels: { app.kubernetes.io/name: bucket } }
+      ports: [{ port: 9000 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: objects } } }]
+      ports: [{ port: 9000 }]
+---
+# Postgres talks to its replicas, to its operator, to the API server, and sends its WAL away.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres
+spec:
+  endpointSelector:
+    matchLabels: { cnpg.io/cluster: postgres }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { meridian.dev/engine: "true" }
+        - matchLabels: { app.kubernetes.io/name: migrate }
+        - matchLabels: { app.kubernetes.io/name: create-tenant }
+        - matchLabels: { cnpg.io/cluster: postgres }
+      toPorts: [{ ports: [{ port: "5432", protocol: TCP }] }]
+    - fromEndpoints:
+        - matchLabels: { cnpg.io/cluster: postgres }
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+      toPorts: [{ ports: [{ port: "8000", protocol: TCP }] }]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints:
+        - matchLabels: { cnpg.io/cluster: postgres }
+      toPorts:
+        - ports:
+            - { port: "5432", protocol: TCP }
+            - { port: "8000", protocol: TCP }
+    - toEntities: [world]
+      toPorts: [{ ports: [{ port: "443", protocol: TCP }] }]

@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: keycloak
+spec:
+  endpointSelector:
+    matchLabels: { app.kubernetes.io/name: keycloak }
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ ports: [{ port: "8080", protocol: TCP }] }]
+    - fromEndpoints: [{ matchLabels: { app.kubernetes.io/name: keycloak } }]
+      toPorts: [{ ports: [{ port: "7800", protocol: TCP }, { port: "57800", protocol: TCP }] }]
+  egress:
+    - toEndpoints: [{ matchLabels: { app.kubernetes.io/name: keycloak } }]
+      toPorts: [{ ports: [{ port: "7800", protocol: TCP }, { port: "57800", protocol: TCP }] }]
+    - toEndpoints: [{ matchLabels: { cnpg.io/cluster: postgres } }]
+      toPorts: [{ ports: [{ port: "5432", protocol: TCP }] }]
+    # Scaleway TEM (ADR 0005).
+    - toEntities: [world]
+      toPorts: [{ ports: [{ port: "465", protocol: TCP }] }]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgres
+spec:
+  endpointSelector:
+    matchLabels: { cnpg.io/cluster: postgres }
+  ingress:
+    - fromEndpoints:
+        - matchLabels: { app.kubernetes.io/name: keycloak }
+        - matchLabels: { cnpg.io/cluster: postgres }
+      toPorts: [{ ports: [{ port: "5432", protocol: TCP }] }]
+    - fromEndpoints:
+        - matchLabels: { cnpg.io/cluster: postgres }
+        - matchLabels: { k8s:io.kubernetes.pod.namespace: cnpg-system }
+      toPorts: [{ ports: [{ port: "8000", protocol: TCP }] }]
+  egress:
+    - toEntities: [kube-apiserver]
+    - toEndpoints: [{ matchLabels: { cnpg.io/cluster: postgres } }]
+      toPorts: [{ ports: [{ port: "5432", protocol: TCP }, { port: "8000", protocol: TCP }] }]
+    - toEntities: [world]
+      toPorts: [{ ports: [{ port: "443", protocol: TCP }] }]

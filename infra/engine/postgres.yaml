@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-003: three instances, never two on a node. The nodes are in an anti-affinity group of the
+# provider, so never two on a hypervisor either.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  primaryUpdateStrategy: unsupervised
+  enableSuperuserAccess: false
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  # A commit is on two instances before it is acknowledged. Losing one node stops nothing and
+  # loses nothing.
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+    parameters:
+      max_connections: "200"
+      shared_buffers: 1GB
+      wal_compression: lz4
+      log_connections: "on"
+      log_disconnections: "on"
+      log_min_duration_statement: 5s
+  # INFRA-006: requests equal to limits, so the class is Guaranteed.
+  resources:
+    requests: { cpu: "1", memory: 4Gi }
+    limits: { cpu: "1", memory: 4Gi }
+  priorityClassName: system-cluster-critical
+  storage:
+    size: 50Gi
+  walStorage:
+    size: 10Gi
+  bootstrap:
+    initdb:
+      database: meridian
+      owner: meridian_owner
+      # The migrations run as the owner, who may not create a role.
+      postInitApplicationSQL:
+        - CREATE ROLE meridian_app NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+        - CREATE ROLE meridian_system NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
+        - GRANT meridian_app, meridian_system TO meridian_owner
+  managed:
+    roles:
+      - name: meridian_engine
+        ensure: present
+        login: true
+        inRoles: [meridian_app, meridian_system]
+        passwordSecret:
+          name: postgres-engine
+  # INFRA-004: every WAL segment leaves the cluster and the provider.
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: offsite
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: offsite
+spec:
+  # INFRA-004: how far back a restore can go.
+  retentionPolicy: 30d
+  configuration:
+    destinationPath: s3://set-by-each-environment
+    endpointURL: https://s3.fr-par.scw.cloud
+    s3Credentials:
+      accessKeyId: { name: offsite, key: access-key-id }
+      secretAccessKey: { name: offsite, key: secret-access-key }
+    wal:
+      compression: gzip
+      maxParallel: 4
+    data:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: daily
+spec:
+  schedule: "0 30 2 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: postgres
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

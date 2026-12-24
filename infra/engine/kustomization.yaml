@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# One complete engine in one namespace: its Postgres, its NATS, its object store. The tenants
+# that share an engine use infra/shared, and an isolated tenant has its own (infra/tenants).
+# The one that uses it brings its namespace, its host name, its config.json and its secrets.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - postgres.yaml
+  - nats.yaml
+  - objects.yaml
+  - setup.yaml
+  - engine.yaml
+  - route.yaml
+  - network.yaml
+configMapGenerator:
+  - name: nats
+    files: [nats.conf]
+images:
+  # `kustomize edit set image` with the commit to run: the CI tags each image with it.
+  - name: ghcr.io/fdarkshadow/meridian-core/core
+    newTag: unreleased
+  - name: ghcr.io/fdarkshadow/meridian-core/migrations
+    newTag: unreleased

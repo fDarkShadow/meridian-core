@@ -11,12 +11,19 @@ variable "TAG" {
 }
 
 group "default" {
-  targets = ["core"]
+  targets = ["core", "migrations"]
 }
 
 target "core" {
   context    = "."
   dockerfile = "docker/core.Dockerfile"
   tags       = ["${REGISTRY}/core:${TAG}"]
+  platforms  = ["linux/amd64", "linux/arm64"]
+}
+
+target "migrations" {
+  context    = "."
+  dockerfile = "docker/migrations.Dockerfile"
+  tags       = ["${REGISTRY}/migrations:${TAG}"]
   platforms  = ["linux/amd64", "linux/arm64"]
 }

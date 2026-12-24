@@ -1,0 +1,24 @@
+{
+  "listen": "0.0.0.0:8080",
+  "database": { "url_file": "/run/secrets/meridian/database-url" },
+  "nats": {
+    "url": "nats://nats:4222",
+    "replicas": 3,
+    "login": { "user": "engine", "password_file": "/run/secrets/meridian/nats-password" }
+  },
+  "objects": {
+    "type": "s3",
+    "endpoint": "http://objects:9000",
+    "bucket": "meridian",
+    "access_key_id_file": "/run/secrets/meridian/s3-access-key-id",
+    "secret_access_key_file": "/run/secrets/meridian/s3-secret-access-key",
+    "allow_http": true
+  },
+  "keyring_file": "/run/secrets/meridian/keyring.json",
+  "signal_keys_file": "/run/secrets/meridian/signal-keys.json",
+  "auth": {
+    "issuers": [
+      { "issuer": "https://id.meridian.example.com/realms/meridian", "audience": "meridian" }
+    ]
+  }
+}

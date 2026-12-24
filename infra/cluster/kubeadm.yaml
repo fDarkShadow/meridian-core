@@ -1,0 +1,81 @@
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
+# INFRA-002: the control plane is ours. The first three nodes hold it, with etcd on each of them.
+# Usage: kubeadm init --config kubeadm.yaml --upload-certs
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+nodeRegistration:
+  # The three first nodes are shared (INFRA-013). They keep the control-plane label, not its taint.
+  taints: []
+patches:
+  directory: /etc/kubernetes/patches
+skipPhases:
+  - addon/kube-proxy
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+clusterName: meridian
+kubernetesVersion: v1.36.8
+# A name or an address that survives the loss of a node.
+controlPlaneEndpoint: api.cluster.internal:6443
+networking:
+  podSubnet: 10.42.0.0/16
+  serviceSubnet: 10.43.0.0/16
+proxy:
+  disabled: true
+apiServer:
+  extraArgs:
+    # Secrets are encrypted in etcd too: the key-encryption keys are among them.
+    - name: encryption-provider-config
+      value: /etc/kubernetes/encryption/config.yaml
+    - name: audit-policy-file
+      value: /etc/kubernetes/audit/policy.yaml
+    - name: audit-log-path
+      value: /var/log/kubernetes/audit.log
+    - name: audit-log-maxage
+      value: "7"
+    - name: audit-log-maxsize
+      value: "100"
+    - name: audit-log-maxbackup
+      value: "10"
+  extraVolumes:
+    - name: encryption
+      hostPath: /etc/kubernetes/encryption
+      mountPath: /etc/kubernetes/encryption
+      readOnly: true
+      pathType: Directory
+    - name: audit
+      hostPath: /etc/kubernetes/audit
+      mountPath: /etc/kubernetes/audit
+      readOnly: true
+      pathType: Directory
+    - name: audit-log
+      hostPath: /var/log/kubernetes
+      mountPath: /var/log/kubernetes
+      pathType: DirectoryOrCreate
+etcd:
+  local:
+    dataDir: /var/lib/etcd
+    extraArgs:
+      - name: quota-backend-bytes
+        value: "8589934592"
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+cgroupDriver: systemd
+serverTLSBootstrap: true
+# INFRA-006: the kubelet and the CNI always have something left to run with.
+systemReserved:
+  cpu: 250m
+  memory: 512Mi
+  ephemeral-storage: 2Gi
+kubeReserved:
+  cpu: 250m
+  memory: 1Gi
+  ephemeral-storage: 2Gi
+evictionHard:
+  memory.available: 500Mi
+  nodefs.available: 10%
+  imagefs.available: 15%
