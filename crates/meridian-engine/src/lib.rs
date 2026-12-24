@@ -11,6 +11,7 @@ mod definitions;
 mod engine;
 mod error;
 mod fan_out;
+mod integrity;
 mod limits;
 mod outbox;
 mod payload;
@@ -40,4 +41,4 @@ pub use query::{
 pub use reconciler::{Reconciler, SweepReport};
 pub use replay::ReplayScope;
 pub use settings::TenantSettings;
-pub use signal::{SignalKeys, Signaled};
+pub use signal::{Question, SignalKeys, Signaled};

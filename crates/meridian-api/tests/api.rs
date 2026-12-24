@@ -32,12 +32,17 @@ async fn a_workflow_is_deployed_run_and_approved_through_the_api() {
         "iteration_index": signals[0]["iteration_index"], "attempt": signals[0]["attempt"]
     });
     let (_, body) = world.ask(Method::POST, "/v1/signals/token", key).await;
+    let question = json!({"token": body["token"]});
+    let ask = || world.call(Method::POST, "/v1/signals/question", None, Some(question.clone()));
+    let (status, asked) = ask().await;
+    assert_eq!((status, &asked["workflow"]), (200, &json!("order")));
     // Whoever holds the token answers, without an account.
     let answer = json!({"token": body["token"], "payload": {"approved": true}});
     let (status, body) = world.call(Method::POST, "/v1/signals", None, Some(answer.clone())).await;
     assert_eq!((status, body), (200, json!({"accepted": true})));
     let (_, body) = world.call(Method::POST, "/v1/signals", None, Some(answer)).await;
     assert_eq!(body, json!({"accepted": false}));
+    assert_eq!(ask().await.0, 404);
 
     assert_eq!(world.get(&format!("/v1/executions/{execution}")).await["status"], "done");
     let payloads = world.get(&format!("/v1/executions/{execution}/payloads")).await;

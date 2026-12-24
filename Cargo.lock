@@ -2038,6 +2038,7 @@ dependencies = [
  "meridian-bus",
  "meridian-egress",
  "meridian-engine",
+ "meridian-mail",
  "meridian-mcp",
  "meridian-observe",
  "meridian-runtime",
@@ -2118,6 +2119,28 @@ dependencies = [
  "sha2 0.11.3",
  "thiserror",
  "time",
+]
+
+[[package]]
+name = "meridian-mail"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "futures",
+ "meridian-engine",
+ "meridian-ir",
+ "meridian-testkit",
+ "meridian-types",
+ "object_store",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]

@@ -11,6 +11,7 @@ resources:
   - postgres.yaml
   - nats.yaml
   - objects.yaml
+  - mirror.yaml
   - setup.yaml
   - engine.yaml
   - route.yaml

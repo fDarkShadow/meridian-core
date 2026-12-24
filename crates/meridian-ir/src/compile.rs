@@ -19,6 +19,8 @@ const MAX_NESTING: usize = 5;
 const MAX_BRANCHES: usize = 50;
 const MAX_TIMEOUT_SECONDS: u32 = 366 * 24 * 3600;
 const MAX_TASK_TIMEOUT_SECONDS: u32 = 24 * 3600;
+const MAX_NOTIFIED: usize = 10;
+const MAX_MESSAGE: usize = 2000;
 const MAX_RETRIES: u32 = 100;
 
 /// What the registry knows about a node type. `output_schema` is mandatory (`EXE-006`).
@@ -475,6 +477,17 @@ impl Validator {
                 if let Err(e) = PayloadSchema::new(&signal.payload_shape) {
                     self.problem(at, format!("`PayloadShape`: {e}"));
                 }
+                if signal.notify.len() > MAX_NOTIFIED {
+                    self.problem(at, format!("`Notify` has at most {MAX_NOTIFIED} addresses"));
+                }
+                for (i, address) in signal.notify.iter().enumerate() {
+                    if !is_email(address) || signal.notify[..i].contains(address) {
+                        self.problem(at, format!("`Notify`: `{address}` is not usable"));
+                    }
+                }
+                if signal.message.as_ref().is_some_and(|m| m.chars().count() > MAX_MESSAGE) {
+                    self.problem(at, format!("`Message` has at most {MAX_MESSAGE} characters"));
+                }
             }
             None if !wait.catch.is_empty() => {
                 self.problem(at, "`Catch` applies to a Wait on a signal only");
@@ -565,4 +578,17 @@ fn closure<'a>(
 fn valid_name(name: &str) -> bool {
     let valid = |c: char| c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '-');
     (1..=80).contains(&name.len()) && name.chars().all(valid)
+}
+/// Close enough to refuse what is not an address, or what would add a header or a recipient.
+fn is_email(address: &str) -> bool {
+    let plain = |c: char| c.is_ascii_graphic() && !"()<>[]:;@\\,\"".contains(c);
+    address.len() <= 254
+        && address.split_once('@').is_some_and(|(local, domain)| {
+            !local.is_empty()
+                && domain.contains('.')
+                && !domain.starts_with('.')
+                && !domain.ends_with('.')
+                && local.chars().all(plain)
+                && domain.chars().all(plain)
+        })
 }

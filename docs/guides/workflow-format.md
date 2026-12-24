@@ -34,11 +34,11 @@ States:
 |---|---|
 | `Task` | Runs a node (WASM module) |
 | `Choice` | Follows the first rule whose `Condition` is true, else `Default` |
-| `Wait` | `Seconds`, `Until`, `UntilPath` or `Signal` (human decision, with a timeout) |
+| `Wait` | `Seconds`, `Until`, `UntilPath` or `Signal` (human decision, with a timeout). `Signal.Notify` lists the addresses that receive a link to answer, with `Signal.Message` |
 | `Parallel` | Runs `Branches`; waits for all of them unless `FailFast` is set |
 | `Map` | Runs `ItemProcessor` once per item, at most `MaxConcurrency` at a time |
 | `Pass`, `Succeed`, `Fail` | Transform data, end well, end badly |
-| `Macro` | Expands to the types above. Built in: `Approval` |
+| `Macro` | Expands to the types above. Built in: `Approval`, with `TimeoutSeconds`, `Notify` and `Message` |
 
 Expressions read `input`, `execution` and, inside a `Map`, `item`. `ResultSelector` adds `result`
 and `OutputPath` adds `output`.

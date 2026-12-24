@@ -28,6 +28,7 @@ meridian-auth.workspace = true
 meridian-bus.workspace = true
 meridian-egress.workspace = true
 meridian-engine.workspace = true
+meridian-mail.workspace = true
 meridian-mcp.workspace = true
 meridian-observe.workspace = true
 meridian-runtime.workspace = true

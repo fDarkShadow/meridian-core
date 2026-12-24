@@ -12,6 +12,7 @@ create the machines there, run the bootstrap again and restore the data (`INFRA-
 | `shared/` | The engine of the tenants that share one, and those tenants |
 | `tenants/` | One directory for each isolated tenant |
 | `components/` | The version that runs, and what an isolated tenant adds |
+| `BACKUPS.md` | What a disaster costs, and the restore |
 | `scripts/` | `new-secrets.sh`, `new-tenant.sh`, and `validate.sh` that the CI runs |
 
 `meridian.example.com`, the bucket `meridian-backups` and the recipient in `.sops.yaml` are
@@ -34,8 +35,9 @@ placeholders to replace before the first deployment.
 
    ```bash
    export OFFSITE_ACCESS_KEY_ID=… OFFSITE_SECRET_ACCESS_KEY=…   # a bucket at another provider
+   export TEM_USER=… TEM_PASSWORD=…                             # Scaleway TEM: project and key
    infra/scripts/new-secrets.sh engine infra/shared
-   TEM_USER=… TEM_PASSWORD=… infra/scripts/new-secrets.sh identity infra/platform/identity
+   infra/scripts/new-secrets.sh identity infra/platform/identity
    ```
 
 5. Run `infra/cluster/bootstrap.sh <age private key file>`.
@@ -62,7 +64,7 @@ Its users get the attribute `tenant_id` in the identity provider, and one of its
 `INFRA-010`: its own namespace, network, Postgres, NATS, RustFS, keys, quota and MCP server.
 
 ```bash
-infra/scripts/new-tenant.sh acme   # with the OFFSITE_* variables of the first deployment
+infra/scripts/new-tenant.sh acme   # with the variables of the first deployment
 git add infra/tenants/acme && git commit && git push
 ```
 

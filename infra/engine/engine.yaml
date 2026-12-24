@@ -107,7 +107,7 @@ spec:
       containers:
         - name: meridian
           image: ghcr.io/fdarkshadow/meridian-core/core
-          args: ["serve", "--config", "/etc/meridian/config.json", "--roles", "reconciler,relay,scheduler,triggers,exporter,detector,janitor"]
+          args: ["serve", "--config", "/etc/meridian/config.json", "--roles", "reconciler,relay,scheduler,triggers,exporter,mailer,detector,janitor"]
           ports:
             - { name: http, containerPort: 8080 }
           readinessProbe:

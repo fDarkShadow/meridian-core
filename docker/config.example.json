@@ -16,6 +16,13 @@
   },
   "worker": { "concurrency": 32, "max_memory_mib": 512 },
   "retention": { "payload_days": 30, "outbox_hours": 24 },
+  "email": {
+    "project_id": "00000000-0000-0000-0000-000000000000",
+    "secret_key_file": "/run/secrets/tem-secret-key",
+    "from": "no-reply@example.com",
+    "answer_url": "https://api.example.com/answer",
+    "operators": ["ops@example.com"]
+  },
   "sinks": [
     { "name": "collector", "to": { "type": "otlp", "endpoint": "https://collector:4318/v1/logs" } }
   ]

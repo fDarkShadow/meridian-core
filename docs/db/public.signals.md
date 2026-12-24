@@ -18,6 +18,7 @@ DAT-010: the token is never stored. It is recomputed from this row and the signi
 | key_id | text |  | false |  |  |  |
 | expected_payload_shape | jsonb |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
+| message | text |  | true |  |  | What the person who answers reads. |
 
 ## Constraints
 

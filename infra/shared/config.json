@@ -20,5 +20,12 @@
     "issuers": [
       { "issuer": "https://id.meridian.example.com/realms/meridian", "audience": "meridian" }
     ]
+  },
+  "email": {
+    "project_id": "00000000-0000-0000-0000-000000000000",
+    "secret_key_file": "/run/secrets/meridian/tem-secret-key",
+    "from": "no-reply@meridian.example.com",
+    "answer_url": "https://api.meridian.example.com/answer",
+    "operators": ["ops@meridian.example.com"]
   }
 }

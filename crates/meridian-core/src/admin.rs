@@ -70,6 +70,18 @@ pub async fn create_tenant(
     Ok(())
 }
 
+/// `INFRA-011`
+pub async fn check_objects(config: &Config) -> Result<()> {
+    let missing = config.engine(config.db().await?)?.missing_objects().await?;
+    for (tenant, reference) in &missing {
+        println!("{tenant} {reference}");
+    }
+    match missing.len() {
+        0 => Ok(()),
+        count => Err(format!("{count} objects are missing").into()),
+    }
+}
+
 pub async fn rotate_keys(config: &Config) -> Result<u64> {
     Ok(config.secrets(config.db().await?)?.rotate_key_encryption_key().await?)
 }

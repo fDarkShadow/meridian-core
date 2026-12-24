@@ -227,3 +227,20 @@ fn lineage_pairs_a_run_with_its_item() {
         assert!(ir.locate(&NodePath::new(wrong)).is_none(), "{wrong}");
     }
 }
+
+/// INFRA-012
+#[test]
+fn only_plain_addresses_are_notified() {
+    let ask = |notify: Value| {
+        single(json!({"Type": "Wait", "End": true,
+                      "Signal": {"TimeoutSeconds": 60, "Notify": notify, "Message": "Go?"}}))
+    };
+    build(&ask(json!(["a@example.com", "b.c+d@mail.example.com"]))).unwrap();
+    for address in ["a", "a@b", "a@example.com\r\nBcc: b@example.com", "a@x.com,b@x.com", "@x.com"]
+    {
+        rejects(&ask(json!([address])), "is not usable");
+    }
+    rejects(&ask(json!(["a@example.com", "a@example.com"])), "is not usable");
+    let many: Vec<_> = (0..11).map(|i| format!("a{i}@example.com")).collect();
+    rejects(&ask(json!(many)), "at most 10");
+}

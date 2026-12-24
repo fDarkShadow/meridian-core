@@ -95,6 +95,15 @@ pub enum Signaled {
     NotWaiting,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, sqlx::FromRow)]
+pub struct Question {
+    pub workflow: String,
+    pub message: Option<String>,
+    pub expected_payload_shape: Value,
+    #[serde(with = "time::serde::rfc3339")]
+    pub wait_deadline: OffsetDateTime,
+}
+
 fn micros(at: OffsetDateTime) -> i64 {
     at.unix_timestamp() * 1_000_000 + i64::from(at.microsecond())
 }
@@ -128,14 +137,39 @@ impl Engine {
         })
     }
 
+    /// What the holder of a token has to answer, or `None` when nothing waits any more.
+    pub async fn question(&self, token: &str) -> Result<Option<Question>> {
+        let claims = self.claims(token)?;
+        let mut tx = self.db.tenant(claims.tenant_id).await?;
+        let key = &claims.key;
+        let question: Option<Question> = sqlx::query_as(
+            "SELECT s.message, s.expected_payload_shape, s.wait_deadline, w.name AS workflow
+             FROM signals s
+             JOIN executions e ON e.tenant_id = s.tenant_id AND e.id = s.execution_id
+             JOIN workflows w ON w.tenant_id = e.tenant_id AND w.id = e.workflow_id
+             WHERE s.execution_id = $1 AND s.node_id = $2 AND s.iteration_index = $3
+               AND s.attempt = $4 AND s.key_id = $5
+               AND s.status = 'waiting' AND s.wait_deadline > now() AND e.status = 'running'",
+        )
+        .bind(key.execution_id.0)
+        .bind(&key.node_id)
+        .bind(key.iteration_index.cast_signed())
+        .bind(key.attempt.cast_signed())
+        .bind(&claims.key_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        Ok(question.filter(|q| micros(q.wait_deadline) == claims.expires_at_micros))
+    }
+
+    fn claims(&self, token: &str) -> Result<Claims> {
+        let claims = self.config.signal_keys.verify(token);
+        claims.ok_or_else(|| EngineError::Invalid("invalid signal token".into()))
+    }
+
     /// Unblocks the wait that `token` designates. A payload of the wrong shape is refused without
     /// consuming the token.
     pub async fn signal(&self, token: &str, payload: Value) -> Result<Signaled> {
-        let claims = self
-            .config
-            .signal_keys
-            .verify(token)
-            .ok_or_else(|| EngineError::Invalid("invalid signal token".into()))?;
+        let claims = self.claims(token)?;
         let mut tx = self.db.tenant(claims.tenant_id).await?;
         let key = &claims.key;
         let Some(mut transition) =
@@ -202,8 +236,8 @@ impl Transition<'_> {
             .ok_or_else(|| EngineError::Corrupt(format!("`{}` has no row", run.node)))?;
         sqlx::query(
             "INSERT INTO signals (tenant_id, execution_id, node_id, iteration_index, attempt,
-                                  wait_deadline, key_id, expected_payload_shape)
-             VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8)",
+                                  wait_deadline, key_id, expected_payload_shape, message)
+             VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6), $7, $8, $9)",
         )
         .bind(self.execution.tenant_id.0)
         .bind(key.execution_id.0)
@@ -213,8 +247,24 @@ impl Transition<'_> {
         .bind(f64::from(wait.timeout_seconds))
         .bind(self.engine.config.signal_keys.newest())
         .bind(&wait.payload_shape)
+        .bind(&wait.message)
         .execute(&mut *self.connection)
         .await?;
+        if !wait.notify.is_empty() {
+            sqlx::query(
+                "INSERT INTO emails (tenant_id, execution_id, node_id, iteration_index, attempt,
+                                     recipient)
+                 SELECT $1, $2, $3, $4, $5, unnest($6::text[])",
+            )
+            .bind(self.execution.tenant_id.0)
+            .bind(key.execution_id.0)
+            .bind(&key.node_id)
+            .bind(key.iteration_index.cast_signed())
+            .bind(key.attempt.cast_signed())
+            .bind(&wait.notify)
+            .execute(&mut *self.connection)
+            .await?;
+        }
         self.emit_node("node.waiting", &key).await
     }
 

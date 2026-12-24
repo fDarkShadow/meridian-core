@@ -73,6 +73,23 @@ impl Macro for Approval {
         let decision = format!("{name}--decision");
         let rejected = format!("{name}--rejected");
         let approved = format!("{name}--approved");
+        let mut signal = json!({
+            "TimeoutSeconds": timeout,
+            "PayloadShape": {
+                "type": "object",
+                "properties": {
+                    "approved": {"type": "boolean"},
+                    "comment": {"type": "string", "maxLength": 2000}
+                },
+                "required": ["approved"],
+                "additionalProperties": false
+            }
+        });
+        for field in ["Notify", "Message"] {
+            if let Some(value) = with.get(field) {
+                signal[field] = value.clone();
+            }
+        }
         let mut states = Object::new();
         let next = match transition.get("Next").and_then(Value::as_str) {
             Some(next) => next.to_string(),
@@ -85,18 +102,7 @@ impl Macro for Approval {
             name.to_string(),
             json!({
                 "Type": "Wait",
-                "Signal": {
-                    "TimeoutSeconds": timeout,
-                    "PayloadShape": {
-                        "type": "object",
-                        "properties": {
-                            "approved": {"type": "boolean"},
-                            "comment": {"type": "string", "maxLength": 2000}
-                        },
-                        "required": ["approved"],
-                        "additionalProperties": false
-                    }
-                },
+                "Signal": signal,
                 "ResultPath": "approval",
                 "Next": decision
             }),
