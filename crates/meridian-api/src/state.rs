@@ -9,6 +9,7 @@ use meridian_auth::{Authenticator, Permission, Principal, Roles};
 use meridian_engine::{record_audit, AuditEntry, AuditResult, Engine};
 use meridian_runtime::Runtime;
 use meridian_secrets::Connections;
+use meridian_triggers::Triggers;
 
 use crate::ApiError;
 
@@ -18,6 +19,7 @@ pub struct Api {
     pub authenticator: Authenticator,
     pub roles: Roles,
     pub connections: Connections,
+    pub triggers: Triggers,
     pub runtime: Runtime,
 }
 

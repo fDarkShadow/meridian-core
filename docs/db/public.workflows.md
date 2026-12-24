@@ -4,8 +4,8 @@
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| tenant_id | uuid |  | false | [public.workflow_versions](public.workflow_versions.md) [public.executions](public.executions.md) | [public.tenants](public.tenants.md) [public.workflow_versions](public.workflow_versions.md) |  |
-| id | uuid | gen_random_uuid() | false | [public.workflow_versions](public.workflow_versions.md) [public.executions](public.executions.md) | [public.workflow_versions](public.workflow_versions.md) |  |
+| tenant_id | uuid |  | false | [public.workflow_versions](public.workflow_versions.md) [public.executions](public.executions.md) [public.triggers](public.triggers.md) | [public.tenants](public.tenants.md) [public.workflow_versions](public.workflow_versions.md) |  |
+| id | uuid | gen_random_uuid() | false | [public.workflow_versions](public.workflow_versions.md) [public.executions](public.executions.md) [public.triggers](public.triggers.md) | [public.workflow_versions](public.workflow_versions.md) |  |
 | name | text |  | false |  |  |  |
 | current_version | integer |  | true |  | [public.workflow_versions](public.workflow_versions.md) |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |

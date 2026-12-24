@@ -171,7 +171,7 @@ impl PostgresSecrets {
         Ok(())
     }
 
-    pub(crate) async fn store_in(
+    pub async fn store_in(
         &self,
         connection: &mut PgConnection,
         tenant: TenantId,
@@ -195,10 +195,7 @@ impl PostgresSecrets {
         Ok(SecretRef(id))
     }
 
-    pub(crate) async fn delete_in(
-        connection: &mut PgConnection,
-        reference: SecretRef,
-    ) -> Result<()> {
+    pub async fn delete_in(connection: &mut PgConnection, reference: SecretRef) -> Result<()> {
         sqlx::query("DELETE FROM secrets WHERE id = $1")
             .bind(reference.0)
             .execute(connection)

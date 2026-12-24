@@ -21,6 +21,8 @@
 | [public.tenant_keys](public.tenant_keys.md) | 5 | SEC-003: data-encryption keys, each encrypted by the key-encryption key named in kek_id. | BASE TABLE |
 | [public.secrets](public.secrets.md) | 6 |  | BASE TABLE |
 | [public.role_permissions](public.role_permissions.md) | 3 | MCP-010 to MCP-012: what a role of the identity provider means in this tenant. A role without a row gives nothing. | BASE TABLE |
+| [public.triggers](public.triggers.md) | 11 |  | BASE TABLE |
+| [public.trigger_events](public.trigger_events.md) | 12 | LIFE-026: what a trigger received, stored before the caller gets its answer. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -44,6 +46,8 @@
 | public.node_run_status | pending, running, done, failed, cancelled, interrupted, killed |
 | public.fan_in_status | pending, aggregating |
 | public.signal_status | waiting, signaled, expired |
+| public.trigger_kind | webhook, schedule |
+| public.trigger_event_status | pending, started, failed |
 
 ## Relations
 

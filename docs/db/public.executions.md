@@ -4,8 +4,8 @@
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | uuid | gen_random_uuid() | false | [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) |  |  |
-| tenant_id | uuid |  | false | [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) | [public.tenants](public.tenants.md) [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.executions](public.executions.md) |  |
+| id | uuid | gen_random_uuid() | false | [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.trigger_events](public.trigger_events.md) |  |  |
+| tenant_id | uuid |  | false | [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.trigger_events](public.trigger_events.md) | [public.tenants](public.tenants.md) [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.executions](public.executions.md) |  |
 | workflow_id | uuid |  | false |  | [public.workflows](public.workflows.md) |  |
 | version_pin | sha256_hex |  | false |  | [public.workflow_irs](public.workflow_irs.md) | DAT-005: IR hash this execution started with, for its whole life. |
 | replay_of | uuid |  | true |  | [public.executions](public.executions.md) |  |

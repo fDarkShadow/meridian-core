@@ -10,5 +10,5 @@ mod delivery;
 mod relay;
 
 pub use bus::{Bus, BusConfig, BusError, Result};
-pub use delivery::{Delivery, Dispatches};
+pub use delivery::{Delivery, Queue};
 pub use relay::Relay;

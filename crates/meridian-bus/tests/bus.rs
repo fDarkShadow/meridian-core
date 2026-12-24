@@ -89,7 +89,7 @@ impl World {
     async fn delete_streams(&self) {
         let client = async_nats::connect(std::env::var("NATS_URL").unwrap()).await.unwrap();
         let jetstream = async_nats::jetstream::new(client);
-        for stream in ["dispatch", "notifications"] {
+        for stream in ["dispatch", "notifications", "schedules"] {
             jetstream.delete_stream(format!("{}-{stream}", self.prefix)).await.unwrap();
         }
     }
@@ -116,18 +116,18 @@ async fn a_message_comes_back_until_it_is_acknowledged() {
 
     let mut dispatches = world.bus.dispatches(Duration::from_secs(1), 10).await.unwrap();
     let first = within(dispatches.next()).await.unwrap().unwrap();
-    assert_eq!(first.dispatch.key.execution_id, id);
-    let claim = world.engine.claim(&first.dispatch, "w1").await.unwrap();
+    assert_eq!(first.item.key.execution_id, id);
+    let claim = world.engine.claim(&first.item, "w1").await.unwrap();
     assert!(matches!(claim, Claim::Run(_)));
     let recorded = world
         .engine
-        .complete(world.tenant, &first.dispatch.key, "w1", Outcome::Success(json!(1)))
+        .complete(world.tenant, &first.item.key, "w1", Outcome::Success(json!(1)))
         .await;
     assert_eq!(recorded.unwrap(), Recorded::Yes);
     drop(first);
 
     let second = within(dispatches.next()).await.unwrap().unwrap();
-    let claim = world.engine.claim(&second.dispatch, "w2").await.unwrap();
+    let claim = world.engine.claim(&second.item, "w2").await.unwrap();
     assert!(matches!(claim, Claim::Discard(_)));
     second.ack().await.unwrap();
     let third = tokio::time::timeout(Duration::from_secs(2), dispatches.next()).await;

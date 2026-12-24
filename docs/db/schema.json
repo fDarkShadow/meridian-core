@@ -3014,6 +3014,549 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.triggers",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "trigger_kind",
+          "nullable": false
+        },
+        {
+          "name": "workflow_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "config",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "secret_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        },
+        {
+          "name": "next_fire_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "LIFE-029: the window to fire next. Moving it forward is the claim on that window."
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "triggers_pkey",
+          "def": "CREATE UNIQUE INDEX triggers_pkey ON public.triggers USING btree (tenant_id, id)",
+          "table": "public.triggers",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "triggers_tenant_id_name_key",
+          "def": "CREATE UNIQUE INDEX triggers_tenant_id_name_key ON public.triggers USING btree (tenant_id, name)",
+          "table": "public.triggers",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        },
+        {
+          "name": "triggers_due",
+          "def": "CREATE INDEX triggers_due ON public.triggers USING btree (next_fire_at) WHERE (enabled AND (next_fire_at IS NOT NULL))",
+          "table": "public.triggers",
+          "columns": [
+            "next_fire_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "triggers_check",
+          "type": "CHECK",
+          "def": "CHECK (((kind = 'webhook'::trigger_kind) = (secret_ref IS NOT NULL)))",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "kind",
+            "secret_ref"
+          ]
+        },
+        {
+          "name": "triggers_check1",
+          "type": "CHECK",
+          "def": "CHECK (((kind = 'schedule'::trigger_kind) OR (next_fire_at IS NULL)))",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "kind",
+            "next_fire_at"
+          ]
+        },
+        {
+          "name": "triggers_config_not_null",
+          "type": "n",
+          "def": "NOT NULL config",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "config"
+          ]
+        },
+        {
+          "name": "triggers_created_at_not_null",
+          "type": "n",
+          "def": "NOT NULL created_at",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "created_at"
+          ]
+        },
+        {
+          "name": "triggers_enabled_not_null",
+          "type": "n",
+          "def": "NOT NULL enabled",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "enabled"
+          ]
+        },
+        {
+          "name": "triggers_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "triggers_kind_not_null",
+          "type": "n",
+          "def": "NOT NULL kind",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "kind"
+          ]
+        },
+        {
+          "name": "triggers_name_not_null",
+          "type": "n",
+          "def": "NOT NULL name",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "triggers_secret_ref_check",
+          "type": "CHECK",
+          "def": "CHECK ((secret_ref ~ '^secret:[0-9a-f-]{36}$'::text))",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "secret_ref"
+          ]
+        },
+        {
+          "name": "triggers_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "triggers_updated_at_not_null",
+          "type": "n",
+          "def": "NOT NULL updated_at",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "updated_at"
+          ]
+        },
+        {
+          "name": "triggers_workflow_id_not_null",
+          "type": "n",
+          "def": "NOT NULL workflow_id",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "workflow_id"
+          ]
+        },
+        {
+          "name": "triggers_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.triggers",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "triggers_tenant_id_workflow_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)",
+          "table": "public.triggers",
+          "referenced_table": "public.workflows",
+          "columns": [
+            "tenant_id",
+            "workflow_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "triggers_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, id)",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "triggers_tenant_id_name_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (tenant_id, name)",
+          "table": "public.triggers",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "name"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "triggers_touch",
+          "def": "CREATE TRIGGER triggers_touch BEFORE UPDATE ON public.triggers FOR EACH ROW EXECUTE FUNCTION touch_updated_at()"
+        }
+      ]
+    },
+    {
+      "name": "public.trigger_events",
+      "type": "BASE TABLE",
+      "comment": "LIFE-026: what a trigger received, stored before the caller gets its answer.",
+      "columns": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "trigger_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "dedup_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "trigger_event_status",
+          "nullable": false,
+          "default": "'pending'::trigger_event_status"
+        },
+        {
+          "name": "payload_ref",
+          "type": "object_ref",
+          "nullable": false
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "error",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "retry_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "retry_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "retention_class",
+          "type": "retention_class",
+          "nullable": false,
+          "default": "'payload'::retention_class"
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "trigger_events_pkey",
+          "def": "CREATE UNIQUE INDEX trigger_events_pkey ON public.trigger_events USING btree (tenant_id, id)",
+          "table": "public.trigger_events",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "trigger_events_dedup",
+          "def": "CREATE INDEX trigger_events_dedup ON public.trigger_events USING btree (tenant_id, trigger_id, dedup_key, received_at DESC)",
+          "table": "public.trigger_events",
+          "columns": [
+            "tenant_id",
+            "trigger_id",
+            "dedup_key",
+            "received_at"
+          ]
+        },
+        {
+          "name": "trigger_events_pending",
+          "def": "CREATE INDEX trigger_events_pending ON public.trigger_events USING btree (retry_at) WHERE (status = 'pending'::trigger_event_status)",
+          "table": "public.trigger_events",
+          "columns": [
+            "retry_at"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "trigger_events_check",
+          "type": "CHECK",
+          "def": "CHECK (((status = 'started'::trigger_event_status) = (execution_id IS NOT NULL)))",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "status",
+            "execution_id"
+          ]
+        },
+        {
+          "name": "trigger_events_dedup_key_not_null",
+          "type": "n",
+          "def": "NOT NULL dedup_key",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "dedup_key"
+          ]
+        },
+        {
+          "name": "trigger_events_id_not_null",
+          "type": "n",
+          "def": "NOT NULL id",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "trigger_events_payload_ref_not_null",
+          "type": "n",
+          "def": "NOT NULL payload_ref",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "payload_ref"
+          ]
+        },
+        {
+          "name": "trigger_events_received_at_not_null",
+          "type": "n",
+          "def": "NOT NULL received_at",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "received_at"
+          ]
+        },
+        {
+          "name": "trigger_events_retention_class_not_null",
+          "type": "n",
+          "def": "NOT NULL retention_class",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "retention_class"
+          ]
+        },
+        {
+          "name": "trigger_events_retry_at_not_null",
+          "type": "n",
+          "def": "NOT NULL retry_at",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "retry_at"
+          ]
+        },
+        {
+          "name": "trigger_events_retry_count_not_null",
+          "type": "n",
+          "def": "NOT NULL retry_count",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "retry_count"
+          ]
+        },
+        {
+          "name": "trigger_events_status_not_null",
+          "type": "n",
+          "def": "NOT NULL status",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "trigger_events_tenant_id_not_null",
+          "type": "n",
+          "def": "NOT NULL tenant_id",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id"
+          ]
+        },
+        {
+          "name": "trigger_events_trigger_id_not_null",
+          "type": "n",
+          "def": "NOT NULL trigger_id",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "trigger_id"
+          ]
+        },
+        {
+          "name": "trigger_events_tenant_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)",
+          "table": "public.trigger_events",
+          "referenced_table": "public.tenants",
+          "columns": [
+            "tenant_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "trigger_events_tenant_id_execution_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)",
+          "table": "public.trigger_events",
+          "referenced_table": "public.executions",
+          "columns": [
+            "tenant_id",
+            "execution_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "trigger_events_tenant_id_trigger_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (tenant_id, trigger_id) REFERENCES triggers(tenant_id, id) ON DELETE CASCADE",
+          "table": "public.trigger_events",
+          "referenced_table": "public.triggers",
+          "columns": [
+            "tenant_id",
+            "trigger_id"
+          ],
+          "referenced_columns": [
+            "tenant_id",
+            "id"
+          ]
+        },
+        {
+          "name": "trigger_events_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (tenant_id, id)",
+          "table": "public.trigger_events",
+          "referenced_table": "",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -3363,6 +3906,77 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.triggers",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.triggers",
+      "columns": [
+        "tenant_id",
+        "workflow_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.workflows",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, workflow_id) REFERENCES workflows(tenant_id, id)"
+    },
+    {
+      "table": "public.trigger_events",
+      "columns": [
+        "tenant_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.tenants",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id) REFERENCES tenants(id)"
+    },
+    {
+      "table": "public.trigger_events",
+      "columns": [
+        "tenant_id",
+        "execution_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.executions",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (tenant_id, execution_id) REFERENCES executions(tenant_id, id)"
+    },
+    {
+      "table": "public.trigger_events",
+      "columns": [
+        "tenant_id",
+        "trigger_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.triggers",
+      "parent_columns": [
+        "tenant_id",
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (tenant_id, trigger_id) REFERENCES triggers(tenant_id, id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -3459,6 +4073,21 @@
         "waiting",
         "signaled",
         "expired"
+      ]
+    },
+    {
+      "name": "public.trigger_kind",
+      "values": [
+        "webhook",
+        "schedule"
+      ]
+    },
+    {
+      "name": "public.trigger_event_status",
+      "values": [
+        "pending",
+        "started",
+        "failed"
       ]
     }
   ],

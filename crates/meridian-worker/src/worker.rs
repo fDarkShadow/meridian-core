@@ -9,7 +9,8 @@ use futures::StreamExt;
 use meridian_bus::{Bus, Delivery};
 use meridian_egress::Egress;
 use meridian_engine::{
-    Assignment, Claim, Engine, EngineError, Failure, Heartbeat, Outcome, Recorded, Result, StopMode,
+    Assignment, Claim, Dispatch, Engine, EngineError, Failure, Heartbeat, Outcome, Recorded,
+    Result, StopMode,
 };
 use meridian_ir::ERROR_TASK_FAILED;
 use meridian_runtime::{Ended, Invocation, Limits, Runtime};
@@ -131,11 +132,11 @@ impl Worker {
 
 impl Inner {
     /// `LIFE-001`: the message is acknowledged once its effect is in Postgres.
-    async fn handle(&self, delivery: &Delivery) {
+    async fn handle(&self, delivery: &Delivery<Dispatch>) {
         let acknowledged = match self.process(delivery).await {
             Ok(()) => delivery.ack().await,
             Err(e) => {
-                warn!(run = %delivery.dispatch.key, error = %e, "the run could not be processed");
+                warn!(run = %delivery.item.key, error = %e, "the run could not be processed");
                 delivery.retry(RETRY_DELIVERY).await
             }
         };
@@ -145,11 +146,11 @@ impl Inner {
         }
     }
 
-    async fn process(&self, delivery: &Delivery) -> Result<()> {
-        let assignment = match self.engine.claim(&delivery.dispatch, &self.config.id).await? {
+    async fn process(&self, delivery: &Delivery<Dispatch>) -> Result<()> {
+        let assignment = match self.engine.claim(&delivery.item, &self.config.id).await? {
             Claim::Run(assignment) => *assignment,
             Claim::Discard(reason) => {
-                debug!(run = %delivery.dispatch.key, reason, "discarded");
+                debug!(run = %delivery.item.key, reason, "discarded");
                 return Ok(());
             }
         };
@@ -212,7 +213,7 @@ impl Inner {
     /// `LIFE-006`: extends the lease and the message while the node runs.
     async fn keep_lease(
         &self,
-        delivery: &Delivery,
+        delivery: &Delivery<Dispatch>,
         assignment: &Assignment,
         registration: &Registration,
     ) -> std::convert::Infallible {

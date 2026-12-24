@@ -7,19 +7,51 @@ use std::time::Duration;
 use async_nats::jetstream::consumer::{pull, AckPolicy};
 use async_nats::jetstream::{self, AckKind};
 use futures::StreamExt;
-use meridian_engine::{Dispatch, Message};
+use meridian_engine::{Dispatch, Message, ScheduleWindow};
 use tracing::warn;
 
 use crate::{Bus, BusError, Result};
 
-/// The queue shared by every worker.
-pub struct Dispatches(pull::Stream);
+/// Messages shared by the processes that read them.
+pub struct Queue<T> {
+    messages: pull::Stream,
+    pick: fn(Message) -> Option<T>,
+}
 
 impl Bus {
-    /// `ack_wait` bounds the time a message stays with a silent worker (`LIFE-007`).
-    pub async fn dispatches(&self, ack_wait: Duration, max_in_flight: usize) -> Result<Dispatches> {
+    /// The nodes to run. `ack_wait` bounds the time a message stays with a silent worker
+    /// (`LIFE-007`).
+    pub async fn dispatches(
+        &self,
+        ack_wait: Duration,
+        max_in_flight: usize,
+    ) -> Result<Queue<Dispatch>> {
+        let pick = |message| match message {
+            Message::Dispatch(dispatch) => Some(dispatch),
+            _ => None,
+        };
+        self.queue(self.dispatch_stream(), "workers", ack_wait, max_in_flight, pick).await
+    }
+
+    /// The windows of the schedules that are due.
+    pub async fn schedule_windows(&self, ack_wait: Duration) -> Result<Queue<ScheduleWindow>> {
+        let pick = |message| match message {
+            Message::Schedule(window) => Some(window),
+            _ => None,
+        };
+        self.queue(self.schedules_stream(), "triggers", ack_wait, 100, pick).await
+    }
+
+    async fn queue<T>(
+        &self,
+        stream: String,
+        name: &str,
+        ack_wait: Duration,
+        max_in_flight: usize,
+        pick: fn(Message) -> Option<T>,
+    ) -> Result<Queue<T>> {
         let config = pull::Config {
-            durable_name: Some("workers".into()),
+            durable_name: Some(name.into()),
             ack_policy: AckPolicy::Explicit,
             ack_wait,
             // The number of deliveries is not a limit on retries: Postgres counts those.
@@ -27,8 +59,7 @@ impl Bus {
             max_ack_pending: -1,
             ..pull::Config::default()
         };
-        let stream =
-            self.jetstream.get_stream(self.dispatch_stream()).await.map_err(BusError::nats)?;
+        let stream = self.jetstream.get_stream(stream).await.map_err(BusError::nats)?;
         let consumer = stream.create_consumer(config).await.map_err(BusError::nats)?;
         let messages = consumer
             .stream()
@@ -36,38 +67,36 @@ impl Bus {
             .messages()
             .await
             .map_err(BusError::nats)?;
-        Ok(Dispatches(messages))
+        Ok(Queue { messages, pick })
     }
 }
 
-impl Dispatches {
+impl<T> Queue<T> {
     /// The next message, or `None` when the subscription ended.
-    pub async fn next(&mut self) -> Option<Result<Delivery>> {
+    pub async fn next(&mut self) -> Option<Result<Delivery<T>>> {
         loop {
-            let message = match self.0.next().await? {
+            let message = match self.messages.next().await? {
                 Ok(message) => message,
                 Err(e) => return Some(Err(BusError::nats(e))),
             };
-            match serde_json::from_slice(&message.payload) {
-                Ok(Message::Dispatch(dispatch)) => return Some(Ok(Delivery { dispatch, message })),
-                _ => {
-                    warn!(subject = %message.subject, "dropped a malformed dispatch");
-                    if let Err(e) = message.ack_with(AckKind::Term).await {
-                        warn!(error = %e, "could not drop it");
-                    }
-                }
+            if let Some(item) = serde_json::from_slice(&message.payload).ok().and_then(self.pick) {
+                return Some(Ok(Delivery { item, message }));
+            }
+            warn!(subject = %message.subject, "dropped a malformed message");
+            if let Err(e) = message.ack_with(AckKind::Term).await {
+                warn!(error = %e, "could not drop it");
             }
         }
     }
 }
 
-/// A dispatch to acknowledge after the result is in Postgres, never before (`LIFE-001`).
-pub struct Delivery {
-    pub dispatch: Dispatch,
+/// A message to acknowledge after its effect is in Postgres, never before (`LIFE-001`).
+pub struct Delivery<T> {
+    pub item: T,
     message: jetstream::Message,
 }
 
-impl Delivery {
+impl<T> Delivery<T> {
     pub async fn ack(&self) -> Result<()> {
         self.message.ack().await.map_err(BusError::nats)
     }
