@@ -8,7 +8,7 @@ DAT-001: tenant registry. Root of every tenant_id foreign key; a tenant sees onl
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | uuid | gen_random_uuid() | false |  |  |  |
+| id | uuid | gen_random_uuid() | false | [public.workflow_irs](public.workflow_irs.md) [public.workflows](public.workflows.md) [public.workflow_versions](public.workflow_versions.md) [public.wasm_modules](public.wasm_modules.md) [public.executions](public.executions.md) [public.node_runs](public.node_runs.md) [public.map_state](public.map_state.md) [public.signals](public.signals.md) [public.connections](public.connections.md) [public.audit_heads](public.audit_heads.md) [public.audit_log](public.audit_log.md) [public.outbox](public.outbox.md) |  |  |
 | name | text |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
 

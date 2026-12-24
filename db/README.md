@@ -37,3 +37,19 @@ group of tables.
   `db/tests/dat_001_schema_guard.sql`, which fails CI otherwise.
 - The engine connects as a member of `meridian_app`. Superusers and `BYPASSRLS` roles
   ignore RLS, so never run engine queries as the migration role.
+
+## Roles
+
+| Role | Purpose |
+|---|---|
+| `meridian_app` | Every engine query. Subject to RLS, one tenant per transaction. |
+| `meridian_system` | Cross-tenant sweeps: reconciler, outbox relay, scheduler. Reads state, never writes it. |
+
+The login role of the engine is created at deployment:
+
+```sql
+GRANT meridian_app TO meridian_engine;
+GRANT meridian_system TO meridian_engine WITH INHERIT FALSE, SET TRUE;
+```
+
+Without `INHERIT FALSE`, the sweep policies would apply to every query and break tenant isolation.
