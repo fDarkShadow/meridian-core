@@ -1,5 +1,8 @@
 # syntax=docker/dockerfile:1.7
-#
+# SPDX-FileCopyrightText: 2026 Florian Schaal
+# SPDX-License-Identifier: BUSL-1.1
+# Change Date: one year after this version is published. Change License: Apache-2.0.
+
 # Multi-stage build: static musl binary -> distroless, rootless runtime image.
 # The build and runtime versions are architecturally separate: the builder is a full
 # Debian-based Rust toolchain, but nothing from it (shell, package manager, libc headers)

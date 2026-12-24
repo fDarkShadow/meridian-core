@@ -47,3 +47,12 @@ spec/               Requirements (EARS/RFC 2119), one stable ID per normative st
 Every PR implements one roadmap deliverable, lists the `spec/` requirement IDs it satisfies with
 their verification method (see `spec/CONVENTIONS.md`), and is reviewed and
 merged by hand. No auto-merge; see `spec/10-licensing.md` (`LIC-007`) for why.
+
+External contributors sign the [contributor license agreement](legal/CLA.md) first.
+
+## License
+
+[Business Source License 1.1](LICENSE), by Florian Schaal. Every use is free, production
+included, except selling Meridian to third parties as a competing hosted or embedded service.
+Each version becomes Apache 2.0 one year after its publication. There is a single edition: no
+feature is reserved for a paid one.

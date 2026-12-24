@@ -1,3 +1,7 @@
+-- SPDX-FileCopyrightText: 2026 Florian Schaal
+-- SPDX-License-Identifier: BUSL-1.1
+-- Change Date: one year after this version is published. Change License: Apache-2.0.
+
 -- DAT-001 (Test): without app.tenant_id, or with another tenant's id, the application role
 -- sees zero rows of another tenant's data and cannot write across tenants.
 

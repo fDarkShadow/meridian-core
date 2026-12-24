@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: 2026 Florian Schaal
+// SPDX-License-Identifier: BUSL-1.1
+// Change Date: one year after this version is published. Change License: Apache-2.0.
+
 //! Placeholder crate. Real modules land as their `spec/` requirement issues are implemented
 //! (see `spec/CONVENTIONS.md` and `spec/11-build-order.md`).
 

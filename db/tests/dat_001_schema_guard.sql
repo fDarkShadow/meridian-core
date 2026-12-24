@@ -1,3 +1,7 @@
+-- SPDX-FileCopyrightText: 2026 Florian Schaal
+-- SPDX-License-Identifier: BUSL-1.1
+-- Change Date: one year after this version is published. Change License: Apache-2.0.
+
 -- DAT-001 (Test): every table in the schema is either tenant-scoped, with forced RLS, the
 -- tenant_isolation policy, a FK to tenants and tenant_id in every FK to another tenant-scoped
 -- table, or explicitly listed below as global.
