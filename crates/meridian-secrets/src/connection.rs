@@ -8,6 +8,7 @@ use meridian_engine::{record_audit, AuditEntry, AuditResult, Db};
 use meridian_types::{Actor, Secret, TenantId};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use crate::{PostgresSecrets, Result, SecretError, SecretRef};
@@ -204,6 +205,21 @@ impl Connections {
         .fetch_optional(&mut *tx)
         .await?;
         row.map(connection).transpose()
+    }
+
+    /// Holds the connection until the transaction ends, so that one worker at a time refreshes
+    /// its token.
+    pub async fn lock(
+        &self,
+        tenant: TenantId,
+        name: &str,
+    ) -> Result<Transaction<'static, Postgres>> {
+        let mut tx = self.db.tenant(tenant).await?;
+        sqlx::query("SELECT FROM connections WHERE name = $1 FOR UPDATE")
+            .bind(name)
+            .execute(&mut *tx)
+            .await?;
+        Ok(tx)
     }
 
     pub async fn list(&self, tenant: TenantId) -> Result<Vec<Connection>> {
